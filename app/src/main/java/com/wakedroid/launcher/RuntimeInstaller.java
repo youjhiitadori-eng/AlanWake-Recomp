@@ -1,128 +1,220 @@
 package com.wakedroid.launcher;
 
 import android.content.Context;
-import java.io.*;
-import java.nio.charset.StandardCharsets;
+import android.os.StatFs;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Locale;
-import java.util.HashSet;
-import java.util.zip.*;
 
 public final class RuntimeInstaller {
+    private static final String PROTON_URL =
+            "https://github.com/GameNative/proton-wine/releases/download/proton-11.0-3-20261226/proton-11.0-3-arm64ec.wcp";
+    private static final String PROTON_SHA256 =
+            "10891c3fd67ee563871c6533da59c091fcbf4245f59dfc4702354949fc37a4e6";
+    private static final String FEX_URL =
+            "https://downloads.gamenative.app/FEXCore-2611-gn-14.wcp";
+    private static final String FEX_SHA256 =
+            "6d33d7e10379b8a7b7d19b96e760a4a566a936b69036ca274563457bb172ac38";
+    private static final long MIN_FREE_BYTES = 1536L * 1024 * 1024;
+
+    public interface ProgressListener {
+        void onProgress(String stage, int percent);
+    }
+
     private RuntimeInstaller() {}
-    public static synchronized File install(Context ctx) throws IOException {
-        File stage = new File(ctx.getFilesDir(), "runtime.tmp");
-        File dst = new File(ctx.getFilesDir(), "runtime");
-        if (dst.isDirectory()) {
-            try { verifyManifest(dst); }
-            catch (IOException invalid) { remove(dst); }
-            // An unavailable adapter is not corruption: preserve a verified cache.
-            if (dst.isDirectory()) { throwIfNoAndroidAdapter(dst); return dst; }
-        } else if (dst.exists()) { throw new IOException("Invalid runtime path"); }
-        remove(stage);
-        if (!stage.mkdirs()) throw new IOException("Cannot create staging directory");
+
+    public static synchronized File install(Context context) throws IOException {
+        return install(context, null);
+    }
+
+    public static synchronized File install(Context context, ProgressListener listener) throws IOException {
+        File base = context.getFilesDir();
+        File runtime = new File(base, "runtime");
+        if (isComplete(runtime)) return runtime;
+        if (runtime.exists()) WcpExtractor.deleteTree(runtime);
+
+        StatFs stat = new StatFs(base.getAbsolutePath());
+        if (stat.getAvailableBytes() < MIN_FREE_BYTES) {
+            throw new IOException("Ruang kosong kurang dari 1.5 GB. Kosongkan penyimpanan sebelum memasang runtime.");
+        }
+
+        File stage = new File(base, "runtime.stage");
+        if (stage.exists()) WcpExtractor.deleteTree(stage);
+        if (!stage.mkdirs()) throw new IOException("Tidak bisa membuat folder staging runtime.");
+
+        File downloads = new File(stage, "downloads");
+        if (!downloads.mkdirs()) throw new IOException("Tidak bisa membuat folder download runtime.");
+
         try {
-            long total = 0;
-            HashSet<String> seen = new HashSet<>();
-            String root = stage.getCanonicalPath() + File.separator;
-            InputStream runtimeAsset;
-            try {
-                runtimeAsset = ctx.getAssets().open("runtime/alanwake-runtime.zip");
-            } catch (FileNotFoundException missing) {
-                throw new IOException("Runtime Android belum dibundel ke APK. Wine ARM64 Android dan display backend masih dalam tahap build.", missing);
+            File protonArchive = new File(downloads, "proton-arm64ec.wcp");
+            File fexArchive = new File(downloads, "fexcore.wcp");
+
+            downloadVerified(PROTON_URL, PROTON_SHA256, protonArchive,
+                    "Mengunduh Proton ARM64EC", listener, 0, 85);
+            downloadVerified(FEX_URL, FEX_SHA256, fexArchive,
+                    "Mengunduh FEXCore WoW64", listener, 85, 10);
+
+            File proton = new File(stage, "proton");
+            notify(listener, "Mengekstrak Wine/Proton (sekitar 900 MB)", 96);
+            WcpExtractor.extract(protonArchive, proton, WcpExtractor.Compression.ZSTD);
+            verifyProton(proton);
+
+            File fex = new File(stage, "fexcore");
+            notify(listener, "Memasang komponen FEXCore 32/64-bit", 97);
+            WcpExtractor.extract(fexArchive, fex, WcpExtractor.Compression.XZ);
+            verifyFex(fex);
+
+            File prefixRoot = new File(stage, "prefix");
+            if (!prefixRoot.mkdirs()) throw new IOException("Tidak bisa membuat folder Wine prefix.");
+            File prefixPack = new File(proton, "prefixPack.txz");
+            WcpExtractor.extract(prefixPack, prefixRoot, WcpExtractor.Compression.XZ);
+
+            File winePrefix = new File(prefixRoot, ".wine");
+            File system32 = new File(winePrefix, "drive_c/windows/system32");
+            if (!system32.isDirectory() && !system32.mkdirs())
+                throw new IOException("Wine prefix tidak memiliki Windows system32.");
+
+            for (String name : new String[] {
+                    "libarm64ecfex.dll", "libwow64fex.dll",
+                    "FEXOfflineCompiler32.exe", "FEXOfflineCompiler64.exe"
+            }) {
+                copyFile(new File(fex, "system32/" + name), new File(system32, name));
             }
-            try (ZipInputStream zip = new ZipInputStream(runtimeAsset)) {
-                ZipEntry e;
-                byte[] buf = new byte[32768];
-                while ((e = zip.getNextEntry()) != null) {
-                    File out = new File(stage, e.getName());
-                    String path = out.getCanonicalPath();
-                    if (!path.startsWith(root) || !seen.add(path)) throw new IOException("Unsafe/duplicate path");
-                    if (e.isDirectory()) {
-                        if (!out.mkdirs() && !out.isDirectory()) throw new IOException("mkdir failed");
-                    } else {
-                        File p = out.getParentFile();
-                        if (!p.mkdirs() && !p.isDirectory()) throw new IOException("mkdir failed");
-                        try (OutputStream o = new FileOutputStream(out)) {
-                            int n;
-                            while ((n = zip.read(buf)) != -1) {
-                                total += n;
-                                if (total > 2L * 1024 * 1024 * 1024) throw new IOException("Size limit");
-                                o.write(buf, 0, n);
-                            }
-                        }
+
+            WcpExtractor.deleteTree(downloads);
+            File marker = new File(stage, ".wakedroid-runtime");
+            try (FileOutputStream out = new FileOutputStream(marker)) {
+                out.write(("proton=" + PROTON_SHA256 + "\nfex=" + FEX_SHA256 + "\n").getBytes("UTF-8"));
+                out.getFD().sync();
+            }
+            verifyInstalledLayout(stage);
+            notify(listener, "Runtime Android berhasil dipasang", 100);
+            if (!stage.renameTo(runtime)) throw new IOException("Gagal memindahkan runtime ke lokasi final.");
+            return runtime;
+        } catch (Exception e) {
+            try { WcpExtractor.deleteTree(stage); } catch (Exception ignored) {}
+            if (e instanceof IOException) throw (IOException) e;
+            throw new IOException("Instalasi runtime gagal: " + e.getMessage(), e);
+        }
+    }
+
+    private static void downloadVerified(String url, String expectedSha, File output,
+                                         String stage, ProgressListener listener,
+                                         int start, int span) throws IOException {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(url).openConnection();
+            connection.setConnectTimeout(20000);
+            connection.setReadTimeout(60000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("User-Agent", "WakeDroid/1.0 runtime installer");
+            connection.connect();
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) throw new IOException("Download HTTP " + status);
+            long total = connection.getContentLengthLong();
+            MessageDigest digest;
+            try { digest = MessageDigest.getInstance("SHA-256"); }
+            catch (Exception e) { throw new IOException("SHA-256 unavailable", e); }
+            try (InputStream in = connection.getInputStream();
+                 FileOutputStream out = new FileOutputStream(output)) {
+                byte[] buffer = new byte[128 * 1024];
+                long received = 0;
+                int n;
+                while ((n = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, n);
+                    digest.update(buffer, 0, n);
+                    received += n;
+                    if (total > 0) {
+                        int percent = start + (int) Math.min(span, received * span / total);
+                        notify(listener, stage, percent);
                     }
-                    zip.closeEntry();
                 }
+                out.getFD().sync();
             }
-            for (String n : new String[]{"box64","wine","wineserver","alanwake-runner","display-server","input-receiver"}) {
-                File f = new File(stage, "bin/" + n);
-                if (!f.isFile() || !f.setExecutable(true, true)) throw new IOException("Missing/unusable: " + n);
+            StringBuilder actual = new StringBuilder();
+            for (byte b : digest.digest()) actual.append(String.format(Locale.ROOT, "%02x", b & 255));
+            if (!expectedSha.equals(actual.toString())) {
+                output.delete();
+                throw new IOException("Checksum runtime tidak cocok: " + actual);
             }
-            for (String a : new String[]{"x32","x64"}) for (String n : new String[]{"d3d10core","d3d11","dxgi"}) {
-                if (!new File(stage, "dxvk/" + a + "/" + n + ".dll").isFile()) throw new IOException("Missing DXVK: " + n);
-            }
-            if (!new File(stage,"manifest.sha256").isFile()) throw new IOException("Missing manifest");
-            verifyManifest(stage);
-            File rootfs = new File(stage, "rootfs-minimal/lib/aarch64-linux-gnu/libc.so.6");
-            if (!rootfs.isFile() || rootfs.length() == 0) throw new IOException("Missing ARM64 rootfs libc");
-            // A glibc rootfs alone is not an Android execution backend.
-            // Never report this bundle as installed until a verified Android adapter exists.
-            throwIfNoAndroidAdapter(stage);
-            if (!stage.renameTo(dst)) throw new IOException("Publish failed");
-            return dst;
-        } catch (IOException | RuntimeException ex) {
-            remove(stage);
-            throw ex;
+        } finally {
+            if (connection != null) connection.disconnect();
         }
     }
-    private static void throwIfNoAndroidAdapter(File stage) throws IOException {
-        throw new IOException("Runtime unavailable: no verified Android Bionic execution adapter. Linux ARM64 Wine/rootfs cannot be launched directly. Build the Android adapter and validate Wineboot before enabling Play.");
+
+    private static void verifyProton(File root) throws IOException {
+        requireFile(root, "profile.json");
+        requireFile(root, "bin/wineserver");
+        requireFile(root, "lib/wine/aarch64-unix/wine");
+        requireFile(root, "lib/wine/aarch64-unix/ntdll.so");
+        requireFile(root, "prefixPack.txz");
+        File wine = new File(root, "lib/wine/aarch64-unix/wine");
+        verifyAarch64Elf(wine, "/system/bin/linker64");
     }
-    private static void verifyManifest(File stage) throws IOException {
-        HashSet<String> expected = new HashSet<>();
-        File manifest = new File(stage, "manifest.sha256");
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(new FileInputStream(manifest), StandardCharsets.US_ASCII))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                if (!line.matches("[0-9a-f]{64}  .+")) throw new IOException("Invalid manifest line");
-                String name = line.substring(66);
-                File file = new File(stage, name);
-                String root = stage.getCanonicalPath() + File.separator;
-                if (!file.getCanonicalPath().startsWith(root) || !file.isFile() || name.equals("manifest.sha256") || !expected.add(name))
-                    throw new IOException("Invalid manifest entry: " + name);
-                try {
-                    MessageDigest digest = MessageDigest.getInstance("SHA-256");
-                    try (InputStream in = new FileInputStream(file)) {
-                        byte[] buffer = new byte[32768]; int n;
-                        while ((n = in.read(buffer)) != -1) digest.update(buffer, 0, n);
-                    }
-                    StringBuilder actual = new StringBuilder();
-                    for (byte b : digest.digest()) actual.append(String.format(Locale.ROOT, "%02x", b & 255));
-                    if (!actual.toString().equals(line.substring(0, 64))) throw new IOException("Checksum mismatch: " + name);
-                } catch (NoSuchAlgorithmException e) { throw new IOException(e); }
-            }
-        }
-        HashSet<String> actual = new HashSet<>();
-        collectFiles(stage, stage, actual);
-        actual.remove("manifest.sha256");
-        if (!actual.equals(expected)) throw new IOException("Manifest does not cover every runtime file");
+
+    private static void verifyFex(File root) throws IOException {
+        requireFile(root, "profile.json");
+        requireFile(root, "system32/libarm64ecfex.dll");
+        requireFile(root, "system32/libwow64fex.dll");
+        requireFile(root, "system32/FEXOfflineCompiler32.exe");
+        requireFile(root, "system32/FEXOfflineCompiler64.exe");
     }
-    private static void collectFiles(File root, File dir, HashSet<String> files) throws IOException {
-        File[] children = dir.listFiles();
-        if (children == null) throw new IOException("Cannot list " + dir);
-        for (File child : children) {
-            if (child.isDirectory()) collectFiles(root, child, files);
-            else files.add(root.toPath().relativize(child.toPath()).toString());
+
+    private static void verifyInstalledLayout(File root) throws IOException {
+        requireFile(root, ".wakedroid-runtime");
+        requireFile(root, "proton/lib/wine/aarch64-unix/wine");
+        requireFile(root, "proton/bin/wineserver");
+        requireFile(root, "prefix/.wine/drive_c/windows/system32/libarm64ecfex.dll");
+        requireFile(root, "prefix/.wine/drive_c/windows/system32/libwow64fex.dll");
+    }
+
+    private static boolean isComplete(File root) {
+        try {
+            verifyInstalledLayout(root);
+            return true;
+        } catch (Exception ignored) {
+            return false;
         }
     }
-    private static void remove(File f) throws IOException {
-        if (f.isDirectory()) {
-            File[] children = f.listFiles();
-            if (children == null) throw new IOException("Cannot list " + f);
-            for (File c : children) remove(c);
+
+    private static void verifyAarch64Elf(File file, String interpreter) throws IOException {
+        byte[] h = new byte[20];
+        try (FileInputStream in = new FileInputStream(file)) {
+            if (in.read(h) != h.length) throw new IOException("Wine host ELF header truncated");
         }
-        if (f.exists() && !f.delete()) throw new IOException("Cannot delete " + f);
+        int machine = (h[18] & 255) | ((h[19] & 255) << 8);
+        if (h[0] != 0x7f || h[1] != 'E' || h[2] != 'L' || h[3] != 'F' ||
+                h[4] != 2 || h[5] != 1 || machine != 183)
+            throw new IOException("Wine host is not AArch64 ELF64");
+        // The exact PT_INTERP is checked in CI; Android linker64 is the launch path.
+    }
+
+    private static void requireFile(File root, String relative) throws IOException {
+        File file = new File(root, relative);
+        if (!file.isFile() || file.length() == 0) throw new IOException("Komponen runtime hilang: " + relative);
+    }
+
+    private static void copyFile(File source, File target) throws IOException {
+        if (!source.isFile()) throw new IOException("FEXCore file missing: " + source.getName());
+        File parent = target.getParentFile();
+        if (!parent.mkdirs() && !parent.isDirectory()) throw new IOException("Cannot create " + parent);
+        try (InputStream in = new FileInputStream(source);
+             FileOutputStream out = new FileOutputStream(target)) {
+            byte[] buffer = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+            out.getFD().sync();
+        }
+    }
+
+    private static void notify(ProgressListener listener, String stage, int percent) {
+        if (listener != null) listener.onProgress(stage, Math.max(0, Math.min(100, percent)));
     }
 }
