@@ -9,21 +9,24 @@ The launcher is not a verified Alan Wake runtime. Do not publish scaffold/compon
 - Windows x86/x64 PE executable preflight.
 - Native regression tests in CI.
 - Cross-thread native diagnostics persisted for the launcher log viewer.
-- Experimental, pinned Android/Bionic ARM64EC Wine component build workflow.
+- A pinned Proton 11.0-3 ARM64EC Android/Bionic WCP passed CI archive, profile, path-safety, and AArch64 ELF validation.
+- A separate provenance-bearing CI artifact contains the verified WCP and its file inventory.
 
 ## Current blocker
 
-The Android/Bionic Wine component is not a complete runtime. The pinned upstream build disables `wineandroid_drv` and configures X11. It does not yet render directly into Android `ANativeWindow`, and the matching guest translation modules and Android input/audio lifecycle have not been verified. The existing runtime installer still rejects it.
+The verified WCP is a Wine runtime component, not a complete WakeDroid runtime. Upstream describes Android/Bionic fixes and ARM64EC/FEX integration, but it uses the Wine X11 path. WakeDroid has not yet integrated an X server, Android SurfaceView renderer, input bridge, audio path, FEX guest execution, or process lifecycle.
+
+The old source-build experiment against a pinned GameNative/Wine revision failed: its Android patch stack did not apply cleanly, fontconfig development files were missing, configure did not generate a Makefile, and installation therefore failed. That workflow is now manual-only. The validated upstream WCP is the preferred component candidate.
 
 ## Required gates
 
-1. Complete and inspect the Android/Bionic Wine ARM64EC build artifact.
-2. Build and verify matching x86-64 and i386 translation modules with provenance and licenses.
-3. Implement Android-native Wine display transport and connect it to `ANativeWindow`.
-4. Implement input, audio, surface lifecycle, app pause/resume and process shutdown.
-5. Define a new Bionic runtime archive manifest and installer; reject glibc or unknown layouts.
-6. Run Wineboot and a small Windows test program on physical ARM64 Android.
-7. Test a user-owned Alan Wake PC installation on physical hardware.
-8. Record GPU, renderer, resolution, frame rate, runtime versions and crash logs before claiming compatibility.
+1. Review the verified WCP inventory, profile, ELF dependencies and upstream licenses.
+2. Implement a secure WCP installer with SHA-256 validation, safe path handling, transactional extraction and rollback.
+3. Integrate an Android X server and SurfaceView renderer; keep WakeDroid's own launcher UI and do not import container-management screens.
+4. Implement touch, keyboard, mouse and gamepad input translation.
+5. Integrate audio and lifecycle handling (pause, resume, surface recreation and shutdown).
+6. Verify FEX/ARM64EC guest execution and required libraries on physical ARM64 Android.
+7. Initialize the Wine prefix and run a small Windows GUI and console test executable.
+8. Test a user-owned Alan Wake PC installation and record GPU, renderer, resolution, FPS and crash logs.
 
-No game assets belong in this repository. A green launcher CI build does not mean Wine or gameplay works.
+No game assets belong in this repository. A green launcher CI build or a verified Wine package does not mean gameplay works.
