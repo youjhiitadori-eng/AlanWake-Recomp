@@ -88,7 +88,11 @@ jobs:
         working-directory: ${{ runner.temp }}/gamenative-wine
         run: bash build-scripts/build-step-arm64ec.sh --build
 
-      - name: Install and validate ARM64 host binaries
+      - name: Install Wine into isolated artifact directory
+        working-directory: ${{ runner.temp }}/gamenative-wine
+        run: bash build-scripts/build-step-arm64ec.sh --install
+
+      - name: Validate ARM64 host binaries
         shell: bash
         run: |
           set -euo pipefail
