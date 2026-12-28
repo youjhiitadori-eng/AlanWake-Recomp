@@ -51,7 +51,7 @@ jobs:
           PY
           mkdir -p "$RUNNER_TEMP/fexcore"
           zstd -dc "$RUNNER_TEMP/$FEX_NAME" | tar --no-same-owner -xf - -C "$RUNNER_TEMP/fexcore"
-          python3 - "$RUNNER_TEMP/fexcore" "$FEX_VERSION" <<'PY'
+          python3 - "$RUNNER_TEMP/fexcore" "$FEX_VERSION" "$RUNNER_TEMP/fexcore-inspection.json" <<'PY'
           import json, pathlib, sys
           root = pathlib.Path(sys.argv[1])
           version = sys.argv[2]
@@ -71,7 +71,7 @@ jobs:
               "file_count": len(files),
               "files": files
           }
-          pathlib.Path("$RUNNER_TEMP/fexcore-inspection.json").write_text(json.dumps(report, indent=2))
+          report_path.write_text(json.dumps(report, indent=2))
           print(json.dumps({"candidate_version": version, "profiles": parsed, "file_count": len(files)}, indent=2))
           PY
           mkdir -p "$RUNNER_TEMP/fexcore-report"
