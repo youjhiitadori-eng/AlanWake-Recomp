@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.22)
+project(alanwake)
+set(NDK_GLUE "${ANDROID_NDK}/sources/android/native_app_glue")
+add_library(glue STATIC "${NDK_GLUE}/android_native_app_glue.c")
+set_target_properties(glue PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(glue PUBLIC "${NDK_GLUE}")
+add_library(alanwake SHARED main.cpp)
+target_link_libraries(alanwake glue android log vulkan EGL GLESv3)
