@@ -1,0 +1,90 @@
+name: Verify upstream Android Proton ARM64EC runtime
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/verify-proton-arm64ec.yml"
+      - "tools/validate_proton_wcp.py"
+
+permissions:
+  contents: read
+
+jobs:
+  verify-proton-wcp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      RELEASE_TAG: proton-11.0-3-20261226
+      ASSET_NAME: proton-11.0-3-arm64ec.wcp
+      ASSET_ID: "944114585"
+      ASSET_SHA256: "10891c3fd67ee563871c6533da59c091fcbf4245f59dfc4702354949fc37a4e6"
+      PROTON_VERSION: "11.0-3"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install archive tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zstd python3 binutils
+
+      - name: Download pinned upstream ARM64EC WCP
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://github.com/GameNative/proton-wine/releases/download/${RELEASE_TAG}/${ASSET_NAME}"
+          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' "$URL" -o "$RUNNER_TEMP/$ASSET_NAME"
+          echo "${ASSET_SHA256}  $RUNNER_TEMP/$ASSET_NAME" | sha256sum --check -
+          test "$(stat -c '%s' "$RUNNER_TEMP/$ASSET_NAME")" -gt 100000000
+          zstd -t "$RUNNER_TEMP/$ASSET_NAME"
+
+      - name: Validate archive paths before extraction
+        shell: bash
+        run: |
+          set -euo pipefail
+          zstd -dc "$RUNNER_TEMP/$ASSET_NAME" | tar -tf - > "$RUNNER_TEMP/wcp-files.txt"
+          python3 - "$RUNNER_TEMP/wcp-files.txt" <<'PY'
+          import pathlib, sys
+          for raw in pathlib.Path(sys.argv[1]).read_text().splitlines():
+              name = raw.rstrip("/")
+              p = pathlib.PurePosixPath(name)
+              if p.is_absolute() or ".." in p.parts or not name:
+                  raise SystemExit(f"Unsafe WCP archive path: {raw!r}")
+          print("Archive paths are safe.")
+          PY
+
+      - name: Extract WCP and validate Android host runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/proton-wcp"
+          zstd -dc "$RUNNER_TEMP/$ASSET_NAME" | tar --no-same-owner -xf - -C "$RUNNER_TEMP/proton-wcp"
+          python3 tools/validate_proton_wcp.py --root "$RUNNER_TEMP/proton-wcp" --version "$PROTON_VERSION"
+
+      - name: Write provenance report
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/wakedroid-proton"
+          cp "$RUNNER_TEMP/$ASSET_NAME" "$RUNNER_TEMP/wakedroid-proton/"
+          cat > "$RUNNER_TEMP/wakedroid-proton/UPSTREAM-PROVENANCE.txt" <<EOF
+          Project: WakeDroid
+          Component: Android/Bionic Proton Wine ARM64EC
+          Upstream repository: https://github.com/GameNative/proton-wine
+          Release tag: ${RELEASE_TAG}
+          Upstream Wine commit: 96a587e26b936758bc3ca5b39faf8003a1883be3
+          Asset: ${ASSET_NAME}
+          Asset SHA-256: ${ASSET_SHA256}
+          Asset ID: ${ASSET_ID}
+          License: Wine is LGPL; preserve all upstream license and source notices.
+          Scope: component validation only; not an integrated or playable WakeDroid runtime.
+          EOF
+          cp "$RUNNER_TEMP/wcp-files.txt" "$RUNNER_TEMP/wakedroid-proton/WCP-FILE-LIST.txt"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-upstream-proton-arm64ec-11.0-3
+          path: ${{ runner.temp }}/wakedroid-proton/
+          if-no-files-found: error
+          retention-days: 30
