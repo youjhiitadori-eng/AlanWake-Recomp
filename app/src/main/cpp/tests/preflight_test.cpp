@@ -1,0 +1,34 @@
+#include "../wine_bridge.h"
+#include <cassert>
+#include <filesystem>
+#include <fstream>
+#include <string>
+namespace fs = std::filesystem;
+static void pe(const fs::path& p, unsigned machine, unsigned magic) {
+    unsigned char b[128]{};
+    b[0]='M'; b[1]='Z'; b[60]=64;
+    b[64]='P'; b[65]='E'; b[68]=machine; b[69]=machine>>8;
+    b[84]=2; b[88]=magic; b[89]=magic>>8;
+    std::ofstream f(p,std::ios::binary);
+    f.write(reinterpret_cast<char*>(b),sizeof b);
+}
+int main() {
+    auto root=fs::temp_directory_path()/"wakedroid-preflight-test";
+    fs::remove_all(root); fs::create_directories(root/"runtime/bin");
+    std::string detail;
+    auto check=[&](int expected){
+        assert(wake::preflight((root/"game.exe").string(),(root/"runtime").string(),detail)==expected);
+        assert(!detail.empty());
+    };
+    check(-1);
+    {std::ofstream f(root/"game.exe"); f<<"not a PE";}
+    check(-3);
+    pe(root/"game.exe",0x14c,0x10b); check(-4);
+    pe(root/"game.exe",0x8664,0x20b); check(-4);
+    pe(root/"game.exe",0x14c,0x20b); check(-3);
+    pe(root/"game.exe",0x14c,0x10b);
+    for(auto name:{"box64","wine","wineserver"}) {std::ofstream f(root/"runtime/bin"/name); f<<"placeholder";}
+    {std::ofstream f(root/"runtime/manifest.sha256"); f<<"placeholder";}
+    check(-5);
+    fs::remove_all(root);
+}
