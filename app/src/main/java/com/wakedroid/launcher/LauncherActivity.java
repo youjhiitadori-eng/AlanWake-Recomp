@@ -13,7 +13,7 @@ public final class LauncherActivity extends Activity {
   findViewById(R.id.btn_folder).setOnClickListener(v->chooseFolder());
   findViewById(R.id.btn_play).setOnClickListener(v->launchGame());
   findViewById(R.id.btn_settings).setOnClickListener(v->startActivity(new Intent(this,SettingsActivity.class)));
-  findViewById(R.id.btn_logs).setOnClickListener(v->new AlertDialog.Builder(this).setTitle("RUNTIME LOG").setMessage(NativeBridge.diagnostic()).setPositiveButton("CLOSE",null).show());
+  findViewById(R.id.btn_logs).setOnClickListener(v->new AlertDialog.Builder(this).setTitle("RUNTIME LOG").setMessage(NativeBridge.diagnostic(this)).setPositiveButton("CLOSE",null).show());
  }
  private void chooseFolder(){
   Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
