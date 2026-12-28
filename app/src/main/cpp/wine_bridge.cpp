@@ -24,8 +24,13 @@ static bool validWindowsExe(const std::string& path) {
     if (!f.read(reinterpret_cast<char*>(pe), 24)) return false;
     if (pe[0] != 0x50 || pe[1] != 0x45 || pe[2] != 0 || pe[3] != 0) return false;
     uint16_t machine = uint16_t(pe[4]) | (uint16_t(pe[5]) << 8);
+    uint16_t sections = uint16_t(pe[6]) | (uint16_t(pe[7]) << 8);
     uint16_t optional = uint16_t(pe[20]) | (uint16_t(pe[21]) << 8);
-    if ((machine != 0x014c && machine != 0x8664) || optional < 2 || offset + 24ULL + optional > static_cast<uint64_t>(size)) return false;
+    if ((machine != 0x014c && machine != 0x8664) || sections == 0 || sections > 96) return false;
+    const uint64_t minimum = machine == 0x014c ? 224 : 240;
+    const uint64_t table = uint64_t(offset) + 24 + optional;
+    if (optional < minimum || table > static_cast<uint64_t>(size) ||
+        uint64_t(sections) * 40 > static_cast<uint64_t>(size) - table) return false;
     unsigned char magic[2]{}; if (!f.read(reinterpret_cast<char*>(magic), 2)) return false;
     return machine == 0x014c ? magic[0] == 0x0b && magic[1] == 0x01 : magic[0] == 0x0b && magic[1] == 0x02;
 }
