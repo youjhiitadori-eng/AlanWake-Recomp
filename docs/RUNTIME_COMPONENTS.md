@@ -15,10 +15,19 @@ Remaining acceptance gates:
 
 Official sources: https://github.com/ptitSeb/box64 and https://github.com/doitsujin/dxvk. No upstream binary or license is relicensed by this repository's MIT license.
 
-## Recommended architecture (research update)
+## Recommended Android architecture (research update)
 
-**Do not combine the standalone Android Bionic Box64 executable with arbitrary x86 Linux Wine.** The experimental NDK Box64 job is an isolated build experiment, not an integration path. For ARM64 Android, evaluate Hangover's native ARM64 Wine + WoW64/ARM64EC design instead. It translates guest Windows instructions using PE emulator DLLs: wowbox64.dll for i386 and libarm64ecfex.dll for x86_64. Use a matching Wine and emulator revision, with licensing and source provenance preserved. Hangover's upstream Termux packaging is a reference, not a drop-in APK runtime. See https://github.com/AndreRH/hangover.
+The Linux Hangover workflow above is an experiment for ARM64 Linux, not an Android runtime. Upstream Hangover describes x86/x86-64 Windows execution on ARM64 Wine/Linux. FEX's own FAQ explicitly says the full FEX Linux emulator does not target Android; FEXCore may be compiled as a library for Android, but that alone is not a runnable compatibility layer.
 
-For a dedicated low/mid-end launcher, use one runtime profile, 640x360 or 854x480 internal render presets, 30 FPS cap, and capability-gated Vulkan. DXVK is optional and only after checking the actual device Vulkan features. Do not promise Vulkan or 60 FPS on entry-level hardware. Display/input still require a tested Android integration; WineDroid's native Android graphics driver is x86_64-host-only and does not provide Vulkan, so it is not a direct ARM phone solution. See https://github.com/bigboom137/WineDroid and https://github.com/ptitSeb/box64.
+For this Android ARM64 project, the more relevant component candidate is the experimental GameNative/Wine Android-Bionic fork:
+- Source: https://github.com/GameNative/wine
+- Pinned source commit used by the WakeDroid component workflow: `f3761dbd0f86f0c79be444d379255a42b2ae4f52`
+- It targets Android/Bionic ARM64 and configures Wine for `arm64ec,aarch64,i386`.
+- Its current ARM64EC build script explicitly disables `wineandroid_drv` and configures the X11 path. Therefore it is a Wine host-runtime component, **not** a native Android display solution.
+- WakeDroid's `.github/workflows/android-bionic-wine.yml` builds this component separately and preserves source/toolchain checksums. It does not copy the result into the APK.
+
+Do not treat any of these component artifacts as a complete game runtime. The Bionic Wine artifact still needs a compatible x86/x64 translation module set, a display transport from Wine to Android `ANativeWindow`, input transport, audio integration, prefix initialization on-device, Android process lifecycle handling, and physical-device smoke tests. The existing installer expects an older glibc/rootfs ZIP layout and must not accept the Bionic Wine archive until a new verified manifest/installer format is implemented.
+
+The target remains a dedicated T6-style launcher experience, not a container manager: package the runtime internally when legally distributable, launch only the selected Alan Wake executable, and expose game-specific settings. Reusing upstream Wine components does not require copying another launcher's UI or container workflow.
 
 Acceptance gates: matching ARM64 Wine/PE translator bundle; Android-compatible process launch; Wine startup on physical ARM64 Android; visible test window and input; renderer capability check. Do not mark these complete without logs from a real device. The old runtime layout requiring a glibc rootfs and standalone Box64 must not be advertised as compatible with this native architecture.
