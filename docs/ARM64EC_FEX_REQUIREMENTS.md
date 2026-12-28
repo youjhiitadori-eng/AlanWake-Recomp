@@ -6,9 +6,17 @@ The pinned Proton 11.0-3 ARM64EC WCP is an Android/Bionic Wine build with ARM64E
 
 ## Separate FEX component
 
-The inspected GameNative source sets its default FEXCore version to `2611-gn-14` in `DefaultVersion.FEXCORE` and resolves FEXCore as a separate content component through `ContentsManager` / `FEXCoreManager`. WakeDroid must pin, license-check, download and verify a matching FEXCore build separately; it must not infer that FEXCore is included in the Proton WCP.
+The current GameNative upstream manifest (updated 2026-12-22) identifies
+`2611-gn-14` as the Bionic FEXCore component:
+`https://downloads.gamenative.app/FEXCore-2611-gn-14.wcp`. WakeDroid records
+this candidate in `runtime/upstream-fexcore-bionic.json`.
 
-Reference: https://github.com/utkarshdalal/GameNative
+**Important:** this is discovery only. The WCP has not yet been downloaded,
+checksum-pinned, archive/profile-inspected or tested against the pinned Proton
+11.0-3 WCP. Do not install or bundle it yet. FEXCore is a separate component,
+not something included in the Wine WCP.
+
+Reference: https://github.com/utkarshdalal/GameNative/blob/master/manifest.json
 
 ## Separate x86-64 hybrid runtime (not the first integration target)
 
@@ -23,16 +31,27 @@ The inspected upstream revision names `x64-guest-runtime-20261227.tzst` and pins
 
 ## Android execution constraints
 
-The same upstream implementation explicitly launches Bionic executables from app-private storage through `/system/bin/linker64` rather than assuming that files in the app data directory are directly executable. WakeDroid's current `setExecutable(true)` check is not an execution strategy. A future launcher must use the Android linker with a controlled `LD_LIBRARY_PATH`, environment, process group, stdout/stderr capture and shutdown/reaping logic.
+The upstream implementation launches Bionic executables from app-private
+storage through `/system/bin/linker64`. WakeDroid now has a guarded Java
+primitive in `BionicProcessLauncher.java` that follows this model: it confines
+paths to app-private storage, checks for little-endian AArch64 ELF64, builds a
+controlled `LD_LIBRARY_PATH`, removes `LD_PRELOAD`, captures bounded logs and
+supports process shutdown.
+
+This is only a reusable primitive. It is deliberately not wired into Play:
+the WCP's actual library layout/dependencies and matching FEXCore are not yet
+validated, and no physical-device Wineboot test has passed.
 
 ## WakeDroid integration order
 
 1. Pin and validate the FEXCore component matching the Proton WCP.
 2. Verify the Wine ARM64 host executables' dynamic dependencies and Android API requirements.
-3. Implement a process launcher using `/system/bin/linker64` and a controlled Bionic environment.
-4. Run Wineboot and a tiny Windows console program on a physical ARM64 device.
-5. Integrate the Android X11 server/display renderer and input path.
-6. Only then attempt the Alan Wake executable.
-7. Treat the x86-64 hybrid runtime as a separate optional milestone if the game or dependencies require it.
+3. Validate the FEXCore WCP checksum, profile and contents against the Proton build.
+4. Resolve the Wine host ELF shared-library closure and Android API requirements.
+5. Wire the guarded `/system/bin/linker64` process launcher only after those checks.
+6. Run Wineboot and a tiny Windows console program on a physical ARM64 device.
+7. Integrate the Android X11 server/display renderer and input path.
+8. Only then attempt the Alan Wake executable.
+9. Treat the x86-64 hybrid runtime as a separate optional milestone if the game or dependencies require it.
 
 Do not claim that ARM64EC/FEX is working until a real x86-64 Windows test executable runs on a physical Android device.
