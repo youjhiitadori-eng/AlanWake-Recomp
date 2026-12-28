@@ -179,7 +179,9 @@ public final class RuntimeInstaller {
         requireFile(root, "proton/bin/wineserver");
         requireFile(root, "prefix/.wine/drive_c/windows/system32/libarm64ecfex.dll");
         requireFile(root, "prefix/.wine/drive_c/windows/system32/libwow64fex.dll");
-        requireFile(root, "prefix/.wine/dosdevices/z:");
+        if (!java.nio.file.Files.isSymbolicLink(
+                new File(root, "prefix/.wine/dosdevices/z:").toPath()))
+            throw new IOException("WakeDroid Z: drive mapping is missing.");
     }
 
     private static boolean isComplete(File root) {
