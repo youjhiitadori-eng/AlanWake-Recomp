@@ -1,4 +1,6 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(wakedroid LANGUAGES CXX)
-add_library(wakedroid SHARED native-lib.cpp)
+add_library(wakedroid SHARED native-lib.cpp wine_bridge.cpp)
 target_compile_features(wakedroid PRIVATE cxx_std_17)
+add_executable(alanwake-runner alanwake_runner.cpp)
+target_compile_features(alanwake-runner PRIVATE cxx_std_17)
