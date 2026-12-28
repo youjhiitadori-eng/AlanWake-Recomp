@@ -35,17 +35,18 @@ public final class GameActivity extends Activity {
 
                 runOnUiThread(() -> status.setText("MEMERIKSA EXECUTABLE..."));
                 int result = NativeBridge.launch(exe.getAbsolutePath(), runtime.getAbsolutePath());
-                String diagnostic = NativeBridge.diagnostic();
+                String diagnostic = "RUNTIME STATUS " + result + "\n" + NativeBridge.diagnostic();
+                NativeBridge.saveDiagnostic(this, diagnostic);
                 runOnUiThread(() -> {
-                    if (!isFinishing() && !isDestroyed())
-                        status.setText("RUNTIME STATUS " + result + "\n" + diagnostic);
+                    if (!isFinishing() && !isDestroyed()) status.setText(diagnostic);
                 });
             } catch (Exception error) {
                 String message = error.getMessage();
+                String diagnostic = "RUNTIME / STARTUP ERROR\n"
+                        + (message == null ? error.getClass().getSimpleName() : message);
+                NativeBridge.saveDiagnostic(this, diagnostic);
                 runOnUiThread(() -> {
-                    if (!isFinishing() && !isDestroyed())
-                        status.setText("RUNTIME / STARTUP ERROR\n"
-                                + (message == null ? error.getClass().getSimpleName() : message));
+                    if (!isFinishing() && !isDestroyed()) status.setText(diagnostic);
                 });
             }
         }, "wakedroid-startup").start();
