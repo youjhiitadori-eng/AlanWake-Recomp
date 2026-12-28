@@ -1,22 +1,8 @@
-# AlanWake Recomp
-
-Experimental independent Android ARM64 engine reimplementation research project.
-
-**Butuh copy legal Alan Wake PC untuk menjalankan port ini.**
-
-Status: scaffold only. Not playable. No proprietary assets included. Not affiliated with Remedy Entertainment.
-
-## Build
-JDK 17, Android SDK 35, NDK 26.3.11579264, CMake 3.22.1, Gradle 8.9.
-Run `bash build.sh` and install the debug APK from `app/build/outputs/apk/debug/app-debug.apk`.
-
-## Roadmap
-- NativeActivity and Vulkan loader probe
-- Independent engine and asset parsing research
-- Vulkan and OpenGL ES 3.1 rendering
-- Touch, gamepad, audio and saves
-- User-authorized asset import
-
-No executable, DLL, game archive, audio or video is included. No asset extractor is implemented.
-
-Credit: Alan Wake was developed by Remedy Entertainment.
+# WakeDroid
+Unofficial Android ARM64 wrapper scaffold. No game files included.
+SAF imports a user-selected game folder into app-private storage (up to 16 GiB).
+Requires Android 8+. CI: JDK 17, Gradle 8.9, SDK 35, NDK 26.3.11579264, CMake 3.22.1.
+The JNI implementation returns an explicit missing-runtime error; it does not execute Wine or Box64.
+Renderer settings are stored only; no renderer adapter is installed. Touch overlay sends calls to placeholder JNI methods.
+CI produces an installable debug APK, not a signed release.
+No proprietary game assets or runtime binaries included. Existing repository vector icon is retained as a fallback.
