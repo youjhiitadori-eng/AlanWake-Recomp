@@ -10,18 +10,36 @@
   "asset": {
     "name": "FEXCore-2611-gn-14.wcp",
     "url": "https://downloads.gamenative.app/FEXCore-2611-gn-14.wcp",
-    "variant": "bionic"
+    "size_bytes": 1829000,
+    "sha256": "6d33d7e10379b8a7b7d19b96e760a4a566a936b69036ca274563457bb172ac38",
+    "compression": "xz tar"
   },
-  "status": "discovered-not-verified",
+  "profile": {
+    "type": "FEXCore",
+    "version_name": "2611-gn",
+    "version_code": 14,
+    "files": [
+      {"source": "system32/libarm64ecfex.dll", "target": "${system32}/libarm64ecfex.dll"},
+      {"source": "system32/libwow64fex.dll", "target": "${system32}/libwow64fex.dll"},
+      {"source": "system32/FEXOfflineCompiler64.exe", "target": "${system32}/FEXOfflineCompiler64.exe"},
+      {"source": "system32/FEXOfflineCompiler32.exe", "target": "${system32}/FEXOfflineCompiler32.exe"}
+    ]
+  },
+  "status": "archive-profile-checksum-verified-device-not-tested",
   "verification": {
-    "sha256": null,
-    "archive_profile": "not-inspected",
-    "elf_dependencies": "not-inspected",
+    "workflow_run_id": 52367539231,
+    "artifact_id": 18079977449,
+    "file_count": 5,
+    "pe_machine": {
+      "system32/libarm64ecfex.dll": "0x8664",
+      "system32/libwow64fex.dll": "0xaa64"
+    },
     "device_execution": "not-tested"
   },
   "limitations": [
-    "Upstream manifest identifies this as the current FEXCore version, but WakeDroid has not independently downloaded or validated the WCP.",
-    "Do not bundle or install until the asset checksum, profile, license notices and compatibility with the pinned Proton 11.0-3 WCP are verified.",
-    "This component discovery does not prove ARM64EC execution or x86-64 game compatibility."
+    "This is a FEXCore content package, not a standalone emulator or complete Wine runtime.",
+    "Must be installed into the correct Wine prefix/system32 location using its profile mapping.",
+    "Does not prove the ARM64EC/WoW64 chain works on an Android device.",
+    "No Alan Wake gameplay test has passed."
   ]
 }
