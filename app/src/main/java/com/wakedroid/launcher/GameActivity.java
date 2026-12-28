@@ -30,12 +30,18 @@ public final class GameActivity extends Activity {
                                 status.setText(stage + "\n" + percent + "%");
                         }));
 
-                String diagnostic = "RUNTIME BERHASIL DIPASANG\n"
-                        + "Proton 11.0-3 ARM64EC + FEXCore 2611-gn-14\n"
-                        + "Lokasi: " + runtime.getAbsolutePath() + "\n\n"
-                        + "GAMEPLAY BELUM AKTIF. Masih perlu uji Wineboot, "
-                        + "display X11/SurfaceView, input dan audio di perangkat Android. "
-                        + "Folder game belum disalin agar tidak membuang ruang penyimpanan.";
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed())
+                        status.setText("RUNTIME TERPASANG. MENJALANKAN UJI WINEBOOT...");
+                });
+                WineRuntimeProbe.Result probe = WineRuntimeProbe.runWineboot(this, runtime);
+                String diagnostic = "RUNTIME BERHASIL DIPASANG\\n"
+                        + "Proton 11.0-3 ARM64EC + FEXCore 2611-gn-14\\n"
+                        + "Wineboot: " + (probe.success ? "LULUS" : "GAGAL") + "\\n"
+                        + probe.diagnostic + "\\n"
+                        + "GAMEPLAY BELUM AKTIF. X11/SurfaceView, input, audio dan uji WoW64 "
+                        + "32-bit masih perlu diselesaikan. Folder game belum disalin agar tidak "
+                        + "membuang ruang penyimpanan.";
                 NativeBridge.saveDiagnostic(this, diagnostic);
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) status.setText(diagnostic);
