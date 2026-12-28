@@ -2,6 +2,7 @@
 #include <cassert>
 #include <filesystem>
 #include <fstream>
+#include <cstdio>
 #include <string>
 namespace fs = std::filesystem;
 static void pe(const fs::path& p, unsigned machine, unsigned magic) {
@@ -9,7 +10,7 @@ static void pe(const fs::path& p, unsigned machine, unsigned magic) {
     b[0]='M'; b[1]='Z'; b[60]=64;
     b[64]='P'; b[65]='E'; b[68]=machine; b[69]=machine>>8;
     b[70]=1; unsigned optional=machine==0x14c?224:240; b[84]=optional; b[85]=optional>>8;
-    b[84]=2; b[88]=magic; b[89]=magic>>8;
+    b[88]=magic; b[89]=magic>>8;
     std::ofstream f(p,std::ios::binary);
     f.write(reinterpret_cast<char*>(b),sizeof b);
 }
@@ -18,7 +19,8 @@ int main() {
     fs::remove_all(root); fs::create_directories(root/"runtime/bin");
     std::string detail;
     auto check=[&](int expected){
-        assert(wake::preflight((root/"game.exe").string(),(root/"runtime").string(),detail)==expected);
+        int actual=wake::preflight((root/"game.exe").string(),(root/"runtime").string(),detail);
+        if(actual!=expected) {std::fprintf(stderr,"expected %d got %d: %s\n",expected,actual,detail.c_str()); std::abort();}
         assert(!detail.empty());
     };
     check(-1);
