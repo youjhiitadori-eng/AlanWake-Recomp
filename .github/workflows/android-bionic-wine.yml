@@ -1,10 +1,6 @@
 name: Experimental Android Bionic Wine (ARM64EC)
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/android-bionic-wine.yml"
   workflow_dispatch:
 
 permissions:
