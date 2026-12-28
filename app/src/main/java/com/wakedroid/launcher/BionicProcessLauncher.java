@@ -51,7 +51,8 @@ public final class BionicProcessLauncher {
 
         List<String> command = new ArrayList<>();
         command.add(LINKER64);
-        command.add(binary.getAbsolutePath());
+        // Preserve the requested path so Wine aliases such as bin/wineboot retain argv[0].
+        command.add(executable.getAbsolutePath());
         if (arguments != null) command.addAll(arguments);
 
         ProcessBuilder builder = new ProcessBuilder(command);
@@ -164,6 +165,9 @@ public final class BionicProcessLauncher {
 
         public boolean isAlive() { return process.isAlive(); }
         public int waitFor() throws InterruptedException { return process.waitFor(); }
+        public boolean waitFor(long timeout, java.util.concurrent.TimeUnit unit) throws InterruptedException {
+            return process.waitFor(timeout, unit);
+        }
 
         public String getLog() {
             synchronized (output) { return output.toString(); }
