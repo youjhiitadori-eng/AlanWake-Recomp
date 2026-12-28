@@ -49,10 +49,7 @@ jobs:
       - name: Run native preflight regression tests
         run: |
           set -euo pipefail
-          g++ -std=c++17 -Wall -Wextra -Werror \\
-            app/src/main/cpp/wine_bridge.cpp \\
-            app/src/main/cpp/tests/preflight_test.cpp \\
-            -o "$RUNNER_TEMP/wakedroid-preflight-test"
+          g++ -std=c++17 -Wall -Wextra -Werror app/src/main/cpp/wine_bridge.cpp app/src/main/cpp/tests/preflight_test.cpp -o "$RUNNER_TEMP/wakedroid-preflight-test"
           "$RUNNER_TEMP/wakedroid-preflight-test"
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
