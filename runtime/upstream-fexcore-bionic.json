@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "component": "fexcore-bionic",
+  "upstream": {
+    "repository": "utkarshdalal/GameNative",
+    "manifest_url": "https://raw.githubusercontent.com/utkarshdalal/GameNative/master/manifest.json",
+    "manifest_updated_at": "2026-12-22"
+  },
+  "version": "2611-gn-14",
+  "asset": {
+    "name": "FEXCore-2611-gn-14.wcp",
+    "url": "https://downloads.gamenative.app/FEXCore-2611-gn-14.wcp",
+    "variant": "bionic"
+  },
+  "status": "discovered-not-verified",
+  "verification": {
+    "sha256": null,
+    "archive_profile": "not-inspected",
+    "elf_dependencies": "not-inspected",
+    "device_execution": "not-tested"
+  },
+  "limitations": [
+    "Upstream manifest identifies this as the current FEXCore version, but WakeDroid has not independently downloaded or validated the WCP.",
+    "Do not bundle or install until the asset checksum, profile, license notices and compatibility with the pinned Proton 11.0-3 WCP are verified.",
+    "This component discovery does not prove ARM64EC execution or x86-64 game compatibility."
+  ]
+}
