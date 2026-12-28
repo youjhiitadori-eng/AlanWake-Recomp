@@ -15,7 +15,7 @@ public final class RuntimeInstaller {
         File stage = new File(ctx.getFilesDir(), "runtime.tmp");
         File dst = new File(ctx.getFilesDir(), "runtime");
         if (dst.isDirectory()) {
-            try { verifyManifest(dst); return dst; }
+            try { verifyManifest(dst); throwIfNoAndroidAdapter(dst); return dst; }
             catch (IOException invalid) { remove(dst); }
         } else if (dst.exists()) { throw new IOException("Invalid runtime path"); }
         remove(stage);
