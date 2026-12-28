@@ -164,9 +164,15 @@ public final class BionicProcessLauncher {
         }
 
         public boolean isAlive() { return process.isAlive(); }
-        public int waitFor() throws InterruptedException { return process.waitFor(); }
+        public int waitFor() throws InterruptedException {
+            int code = process.waitFor();
+            reader.join(1000);
+            return code;
+        }
         public boolean waitFor(long timeout, java.util.concurrent.TimeUnit unit) throws InterruptedException {
-            return process.waitFor(timeout, unit);
+            boolean finished = process.waitFor(timeout, unit);
+            if (finished) reader.join(1000);
+            return finished;
         }
 
         public String getLog() {
