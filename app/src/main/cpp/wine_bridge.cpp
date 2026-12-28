@@ -1,4 +1,6 @@
 #include <sys/stat.h>
+#include <fstream>
+#include <cstdint>
 #include <string>
 #include <array>
 
@@ -7,8 +9,27 @@ bool gameExists(const std::string& path) {
     struct stat s{};
     return stat(path.c_str(), &s) == 0 && S_ISREG(s.st_mode);
 }
+static bool validWindowsExe(const std::string& path) {
+    std::ifstream f(path, std::ios::binary | std::ios::ate);
+    const auto size = f.tellg();
+    if (size < 64) return false;
+    unsigned char h[64]{};
+    f.seekg(0); if (!f.read(reinterpret_cast<char*>(h), 64)) return false;
+    if (h[0] != 0x4d || h[1] != 0x5a) return false;
+    uint32_t offset = uint32_t(h[60]) | (uint32_t(h[61]) << 8) | (uint32_t(h[62]) << 16) | (uint32_t(h[63]) << 24);
+    if (offset < 64 || offset > static_cast<uint64_t>(size) - 24) return false;
+    unsigned char pe[24]{}; f.seekg(offset);
+    if (!f.read(reinterpret_cast<char*>(pe), 24)) return false;
+    if (pe[0] != 0x50 || pe[1] != 0x45 || pe[2] != 0 || pe[3] != 0) return false;
+    uint16_t machine = uint16_t(pe[4]) | (uint16_t(pe[5]) << 8);
+    uint16_t optional = uint16_t(pe[20]) | (uint16_t(pe[21]) << 8);
+    if ((machine != 0x014c && machine != 0x8664) || optional < 2 || offset + 24ULL + optional > static_cast<uint64_t>(size)) return false;
+    unsigned char magic[2]{}; if (!f.read(reinterpret_cast<char*>(magic), 2)) return false;
+    return machine == 0x014c ? magic[0] == 0x0b && magic[1] == 0x01 : magic[0] == 0x0b && magic[1] == 0x02;
+}
 std::string preflight(const std::string& game, const std::string& runtime) {
     if (!gameExists(game)) return "Game executable missing: " + game;
+    if (!validWindowsExe(game)) return "Invalid or unsupported Windows x86/x64 PE executable: " + game;
     constexpr std::array<const char*, 4> files{
         "bin/box64", "bin/wine", "bin/wineserver", "manifest.sha256"
     };
