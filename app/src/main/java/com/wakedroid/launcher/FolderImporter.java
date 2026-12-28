@@ -1,42 +1,147 @@
 package com.wakedroid.launcher;
-import android.content.*;
+
+import android.content.Context;
+import android.database.Cursor;
 import android.net.Uri;
 import android.provider.DocumentsContract;
-import android.database.Cursor;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
+
 public final class FolderImporter {
- private static final long LIMIT=16L*1024*1024*1024;
- private static long total;
- public static synchronized File importGame(Context c,Uri tree)throws IOException{
-  File root=new File(c.getFilesDir(),"game");root.mkdirs();total=0;
-  String id=DocumentsContract.getTreeDocumentId(tree);
-  copy(c,tree,id,root,0);
-  File f=findExe(root);if(f==null)throw new IOException("AlanWake.exe tidak ditemukan");return f;
- }
- private static void copy(Context c,Uri tree,String parent,File out,int depth)throws IOException{
-  if(depth>20)throw new IOException("Folder terlalu dalam");
-  Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,parent);
-  try(Cursor cur=c.getContentResolver().query(children,new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE},null,null,null)){
-   if(cur==null)throw new IOException("Tidak bisa membaca SAF");
-   while(cur.moveToNext()){
-    String id=cur.getString(0),name=cur.getString(1),mime=cur.getString(2);
-    if(name==null||name.contains("/")||name.equals(".")||name.equals(".."))throw new IOException("Nama tidak aman");
-    File dest=new File(out,name);
-    if(DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)){dest.mkdirs();copy(c,tree,id,dest,depth+1);}
-    else{
-     Uri doc=DocumentsContract.buildDocumentUriUsingTree(tree,id);
-     try(InputStream in=c.getContentResolver().openInputStream(doc);OutputStream os=new FileOutputStream(dest)){
-      if(in==null)throw new IOException("File tidak bisa dibaca: "+name);
-      byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1){total+=n;if(total>LIMIT)throw new IOException("Import melebihi 16 GiB");os.write(b,0,n);}
-     }
+    private static final long LIMIT = 16L * 1024 * 1024 * 1024;
+    private static final String MARKER = ".wakedroid-source-uri";
+    private static long total;
+
+    private FolderImporter() {}
+
+    public static synchronized File importGame(Context context, Uri tree) throws IOException {
+        if (tree == null) throw new IOException("Folder game belum dipilih");
+        File base = context.getFilesDir();
+        File root = new File(base, "game");
+        String source = tree.toString();
+
+        // Reuse a completed import instead of copying a multi-gigabyte game on every Play.
+        File marker = new File(root, MARKER);
+        if (root.isDirectory() && marker.isFile()) {
+            String cached = readText(marker);
+            File exe = findExe(root);
+            if (source.equals(cached) && exe != null) return exe;
+        }
+
+        File stage = new File(base, "game.importing");
+        File backup = new File(base, "game.previous");
+        remove(stage);
+        remove(backup);
+        if (!stage.mkdirs()) throw new IOException("Tidak bisa membuat folder staging");
+        total = 0;
+        try {
+            String documentId = DocumentsContract.getTreeDocumentId(tree);
+            copy(context, tree, documentId, stage, 0);
+            File exe = findExe(stage);
+            if (exe == null) throw new IOException("AlanWake.exe tidak ditemukan di folder yang dipilih");
+            writeText(new File(stage, MARKER), source);
+
+            // Keep the previous import recoverable until the new folder is published.
+            if (root.exists() && !root.renameTo(backup))
+                throw new IOException("Tidak bisa memindahkan folder game lama");
+            if (!stage.renameTo(root)) {
+                if (backup.exists()) backup.renameTo(root);
+                throw new IOException("Gagal menyelesaikan import folder game");
+            }
+            remove(backup);
+            File result = findExe(root);
+            if (result == null) throw new IOException("AlanWake.exe hilang setelah import");
+            return result;
+        } catch (IOException | RuntimeException error) {
+            remove(stage);
+            if (!root.exists() && backup.exists()) backup.renameTo(root);
+            throw error;
+        }
     }
-   }
-  }
- }
- private static File findExe(File dir){
-  File[] a=dir.listFiles();if(a==null)return null;
-  for(File f:a)if(f.isFile()&&f.getName().equalsIgnoreCase("AlanWake.exe"))return f;
-  for(File f:a)if(f.isDirectory()){File e=findExe(f);if(e!=null)return e;}
-  return null;
- }
+
+    private static void copy(Context context, Uri tree, String parentId, File output, int depth)
+            throws IOException {
+        if (depth > 32) throw new IOException("Struktur folder terlalu dalam");
+        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId);
+        String[] columns = {
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE
+        };
+        try (Cursor cursor = context.getContentResolver().query(children, columns, null, null, null)) {
+            if (cursor == null) throw new IOException("Penyedia file tidak bisa membaca folder SAF");
+            while (cursor.moveToNext()) {
+                String id = cursor.getString(0);
+                String name = cursor.getString(1);
+                String mime = cursor.getString(2);
+                if (id == null || name == null || name.isEmpty() || name.contains("/")
+                        || name.contains("\\\\") || name.equals(".") || name.equals("..")
+                        || name.equals(MARKER)) {
+                    throw new IOException("Nama file/folder tidak aman: " + name);
+                }
+                File destination = new File(output, name);
+                String canonicalRoot = output.getCanonicalPath() + File.separator;
+                if (!destination.getCanonicalPath().startsWith(canonicalRoot))
+                    throw new IOException("Path keluar dari folder import");
+
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                    if (!destination.mkdirs() && !destination.isDirectory())
+                        throw new IOException("Gagal membuat folder: " + name);
+                    copy(context, tree, id, destination, depth + 1);
+                } else {
+                    Uri document = DocumentsContract.buildDocumentUriUsingTree(tree, id);
+                    try (InputStream input = context.getContentResolver().openInputStream(document)) {
+                        if (input == null) throw new IOException("File tidak bisa dibaca: " + name);
+                        try (OutputStream outputStream = new BufferedOutputStream(new FileOutputStream(destination))) {
+                            byte[] buffer = new byte[65536];
+                            int count;
+                            while ((count = input.read(buffer)) != -1) {
+                                total += count;
+                                if (total > LIMIT) throw new IOException("Import melebihi batas 16 GiB");
+                                outputStream.write(buffer, 0, count);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static String readText(File file) throws IOException {
+        try (InputStream in = new FileInputStream(file);
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+        }
+    }
+
+    private static void writeText(File file, String value) throws IOException {
+        try (Writer writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
+            writer.write(value);
+        }
+    }
+
+    private static File findExe(File directory) {
+        File[] entries = directory.listFiles();
+        if (entries == null) return null;
+        for (File entry : entries)
+            if (entry.isFile() && entry.getName().equalsIgnoreCase("AlanWake.exe")) return entry;
+        for (File entry : entries) {
+            if (entry.isDirectory()) {
+                File found = findExe(entry);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static void remove(File file) {
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) for (File child : children) remove(child);
+        }
+        if (file.exists()) file.delete();
+    }
 }
