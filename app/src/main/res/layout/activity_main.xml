@@ -4,7 +4,7 @@
 <ImageView android:layout_width="220dp" android:layout_height="220dp" android:src="@drawable/ic_wake" android:contentDescription="WakeDroid"/>
 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="WAKE DROID" android:textSize="36sp" android:textColor="#FFD300" android:fontFamily="monospace"/>
 <TextView android:id="@+id/folder_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#AAAAAA" android:padding="20dp"/>
-<Button android:id="@+id/btn_folder" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="PILIH FOLDER GAME"/>
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="STATUS: APK saat ini adalah launcher dan pemeriksa file. Runtime Wine/renderer Android belum terintegrasi, jadi Alan Wake belum bisa dimainkan dari build ini." android:textColor="#FFFFFF" android:background="#303030" android:padding="12dp" android:layout_marginBottom="12dp"/><Button android:id="@+id/btn_folder" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="PILIH FOLDER GAME"/>
 <Button android:id="@+id/btn_play" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="MAIN GAME"/>
 <Button android:id="@+id/btn_settings" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="SETTINGS"/>
 <Button android:id="@+id/btn_logs" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="RUNTIME LOG"/>
