@@ -2,6 +2,7 @@ package com.wakedroid.launcher;
 
 import android.content.Context;
 import android.os.StatFs;
+import android.system.Os;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -77,6 +78,11 @@ public final class RuntimeInstaller {
             WcpExtractor.extract(prefixPack, prefixRoot, WcpExtractor.Compression.XZ);
 
             File winePrefix = new File(prefixRoot, ".wine");
+            File dosDevices = new File(winePrefix, "dosdevices");
+            if (!dosDevices.isDirectory() && !dosDevices.mkdirs())
+                throw new IOException("Wine dosdevices directory missing.");
+            File zDrive = new File(dosDevices, "z:");
+            if (!zDrive.exists()) Os.symlink(base.getAbsolutePath(), zDrive.getAbsolutePath());
             File system32 = new File(winePrefix, "drive_c/windows/system32");
             if (!system32.isDirectory() && !system32.mkdirs())
                 throw new IOException("Wine prefix tidak memiliki Windows system32.");
