@@ -75,7 +75,7 @@ public final class FolderImporter {
                 String name = cursor.getString(1);
                 String mime = cursor.getString(2);
                 if (id == null || name == null || name.isEmpty() || name.contains("/")
-                        || name.contains("\\\\") || name.equals(".") || name.equals("..")
+                        || name.contains("\\") || name.equals(".") || name.equals("..")
                         || name.equals(MARKER)) {
                     throw new IOException("Nama file/folder tidak aman: " + name);
                 }
