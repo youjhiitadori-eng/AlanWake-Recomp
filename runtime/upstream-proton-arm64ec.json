@@ -31,5 +31,6 @@
   "license": {
     "wine": "LGPL-2.1-or-later",
     "preserve_upstream_notices": true
-  }
+  },
+  "version": "11.0-3"
 }
