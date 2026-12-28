@@ -1,9 +1,9 @@
 plugins { id 'com.android.application' }
 android {
- namespace 'io.github.youjhiitadori.alanwakerecomp'
+ namespace 'com.alanwakerecomp'
  compileSdk 35
  defaultConfig {
- applicationId 'io.github.youjhiitadori.alanwakerecomp'
+ applicationId 'com.alanwakerecomp'
  minSdk 24
  targetSdk 34
  versionCode 1
