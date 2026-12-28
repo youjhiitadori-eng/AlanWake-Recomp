@@ -1,41 +1,41 @@
 package com.wakedroid.launcher;
 
 import android.app.Activity;
-import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
 public final class GameActivity extends Activity {
+    private TextView status;
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().getDecorView().setSystemUiVisibility(5894 | 1024 | 512);
 
         FrameLayout frame = new FrameLayout(this);
         setContentView(frame);
-        TextView status = new TextView(this);
-        status.setTextColor(0xffffd300);
+        status = new TextView(this);
+        status.setTextColor(0xffffffff);
         status.setGravity(Gravity.CENTER);
-        status.setPadding(24, 24, 24, 24);
-        status.setText("MEMERIKSA RUNTIME ANDROID...");
+        status.setPadding(28, 28, 28, 28);
+        status.setText("MENYIAPKAN RUNTIME ANDROID...");
         frame.addView(status, new FrameLayout.LayoutParams(-1, -1));
 
-        // Check the runtime first. Never copy a multi-gigabyte game folder when
-        // this APK has no usable Android execution backend yet.
         new Thread(() -> {
             try {
-                java.io.File runtime = RuntimeInstaller.install(this);
-                runOnUiThread(() -> status.setText("RUNTIME SIAP. MENGIMPORT FOLDER GAME..."));
+                java.io.File runtime = RuntimeInstaller.install(this, (stage, percent) ->
+                        runOnUiThread(() -> {
+                            if (!isFinishing() && !isDestroyed())
+                                status.setText(stage + "\n" + percent + "%");
+                        }));
 
-                String selected = getIntent().getStringExtra("game_uri");
-                if (selected == null || selected.isEmpty())
-                    throw new java.io.IOException("Folder game belum dipilih");
-                java.io.File exe = FolderImporter.importGame(this, Uri.parse(selected));
-
-                runOnUiThread(() -> status.setText("MEMERIKSA EXECUTABLE..."));
-                int result = NativeBridge.launch(exe.getAbsolutePath(), runtime.getAbsolutePath());
-                String diagnostic = "RUNTIME STATUS " + result + "\n" + NativeBridge.diagnostic();
+                String diagnostic = "RUNTIME BERHASIL DIPASANG\n"
+                        + "Proton 11.0-3 ARM64EC + FEXCore 2611-gn-14\n"
+                        + "Lokasi: " + runtime.getAbsolutePath() + "\n\n"
+                        + "GAMEPLAY BELUM AKTIF. Masih perlu uji Wineboot, "
+                        + "display X11/SurfaceView, input dan audio di perangkat Android. "
+                        + "Folder game belum disalin agar tidak membuang ruang penyimpanan.";
                 NativeBridge.saveDiagnostic(this, diagnostic);
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) status.setText(diagnostic);
@@ -49,6 +49,6 @@ public final class GameActivity extends Activity {
                     if (!isFinishing() && !isDestroyed()) status.setText(diagnostic);
                 });
             }
-        }, "wakedroid-startup").start();
+        }, "wakedroid-runtime-install").start();
     }
 }
