@@ -5,9 +5,10 @@
 #include <string>
 namespace fs = std::filesystem;
 static void pe(const fs::path& p, unsigned machine, unsigned magic) {
-    unsigned char b[128]{};
+    unsigned char b[368]{};
     b[0]='M'; b[1]='Z'; b[60]=64;
     b[64]='P'; b[65]='E'; b[68]=machine; b[69]=machine>>8;
+    b[70]=1; unsigned optional=machine==0x14c?224:240; b[84]=optional; b[85]=optional>>8;
     b[84]=2; b[88]=magic; b[89]=magic>>8;
     std::ofstream f(p,std::ios::binary);
     f.write(reinterpret_cast<char*>(b),sizeof b);
@@ -26,6 +27,8 @@ int main() {
     pe(root/"game.exe",0x14c,0x10b); check(-4);
     pe(root/"game.exe",0x8664,0x20b); check(-4);
     pe(root/"game.exe",0x14c,0x20b); check(-3);
+    pe(root/"game.exe",0x14c,0x10b);
+    fs::resize_file(root/"game.exe",100); check(-3);
     pe(root/"game.exe",0x14c,0x10b);
     for(auto name:{"box64","wine","wineserver"}) {std::ofstream f(root/"runtime/bin"/name); f<<"placeholder";}
     {std::ofstream f(root/"runtime/manifest.sha256"); f<<"placeholder";}
