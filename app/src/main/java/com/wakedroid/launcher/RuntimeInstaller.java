@@ -15,8 +15,10 @@ public final class RuntimeInstaller {
         File stage = new File(ctx.getFilesDir(), "runtime.tmp");
         File dst = new File(ctx.getFilesDir(), "runtime");
         if (dst.isDirectory()) {
-            try { verifyManifest(dst); throwIfNoAndroidAdapter(dst); return dst; }
+            try { verifyManifest(dst); }
             catch (IOException invalid) { remove(dst); }
+            // An unavailable adapter is not corruption: preserve a verified cache.
+            if (dst.isDirectory()) { throwIfNoAndroidAdapter(dst); return dst; }
         } else if (dst.exists()) { throw new IOException("Invalid runtime path"); }
         remove(stage);
         if (!stage.mkdirs()) throw new IOException("Cannot create staging directory");
