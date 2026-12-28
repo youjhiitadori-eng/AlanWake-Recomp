@@ -69,6 +69,32 @@ jobs:
           done
           test -x "$RUNNER_TEMP/LLVM/bin/aarch64-w64-mingw32-clang"
           test -x "$RUNNER_TEMP/FEX/bin/arm64ec-w64-mingw32-clang"
+      - name: Build Hangover Wine and initialize prefix
+        run: |
+          set -euo pipefail
+          export PATH="$RUNNER_TEMP/LLVM/bin:$PATH"
+          src="$RUNNER_TEMP/hangover/wine"
+          prefix="$RUNNER_TEMP/wake-runtime"
+          mkdir -p "$src/build"
+          cd "$src/build"
+          ../configure --prefix="$prefix" --disable-tests --with-mingw=clang --enable-archs=arm64ec,aarch64,i386
+          make -j2
+          make install
+          test -x "$prefix/bin/wine"
+          export WINEPREFIX="$RUNNER_TEMP/wine-smoke"
+          timeout 120 "$prefix/bin/wineboot" -u
+          "$prefix/bin/wine" --version
+      - name: Package tested Wine prefix
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/out/wine"
+          tar -czf "$GITHUB_WORKSPACE/out/wine/hangover-wine.tar.gz" -C "$RUNNER_TEMP/wake-runtime" .
+          sha256sum "$GITHUB_WORKSPACE/out/wine/hangover-wine.tar.gz" > "$GITHUB_WORKSPACE/out/wine/SHA256SUMS"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experimental-hangover-wine-linux-arm64
+          path: out/wine/
+          if-no-files-found: error
       - name: Build upstream WoWBox64 PE module
         run: |
           set -euo pipefail
