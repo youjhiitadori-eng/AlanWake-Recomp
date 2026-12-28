@@ -1,0 +1,124 @@
+name: Experimental Android Bionic Wine (ARM64EC)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/android-bionic-wine.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-wine-bionic-arm64ec:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Install host build dependencies
+        run: |
+          set -euo pipefail
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y build-essential git wget curl unzip xz-utils flex bison gettext autoconf automake libtool pkg-config mingw-w64 gcc-multilib g++-multilib libfreetype6-dev libfreetype6-dev:i386 libpng-dev libpng-dev:i386 zlib1g-dev zlib1g-dev:i386 file binutils python3
+
+      - name: Set up Android NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "ndk;27.3.13750724"
+
+      - name: Prepare pinned Android and PE toolchains
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/Android/Sdk/ndk"
+          ln -sfn "$ANDROID_HOME/ndk/27.3.13750724" "$HOME/Android/Sdk/ndk/27.3.13750724"
+
+          mkdir -p "$HOME/toolchains"
+          LLVM_URL="https://github.com/bylaws/llvm-mingw/releases/download/20250920/llvm-mingw-20250920-ucrt-ubuntu-22.04-x86_64.tar.xz"
+          LLVM_SHA256="8dd8c34fc051a50c2fae86015f35057f8aae93fe1e19b34537ef1269a8b4c772"
+          curl --fail --location --proto '=https' --proto-redir '=https' --retry 3 "$LLVM_URL" -o "$RUNNER_TEMP/llvm-mingw.tar.xz"
+          echo "$LLVM_SHA256  $RUNNER_TEMP/llvm-mingw.tar.xz" | sha256sum --check -
+          tar -xJf "$RUNNER_TEMP/llvm-mingw.tar.xz" -C "$HOME/toolchains"
+          test -x "$HOME/toolchains/llvm-mingw-20250920-ucrt-ubuntu-22.04-x86_64/bin/arm64ec-w64-mingw32-clang"
+
+      - name: Fetch and verify pinned Android Bionic sysroot
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/termuxfs/aarch64"
+          URL="https://github.com/GameNative/termux-on-gha/releases/download/build-20260218/termuxfs-aarch64.tar"
+          SHA256="b088df560c9395d7c2cc797d208d8a727d1f06fc70e5ea34eef6118ef64a7e42"
+          curl --fail --location --proto '=https' --proto-redir '=https' --retry 3 "$URL" -o "$RUNNER_TEMP/termuxfs-aarch64.tar"
+          echo "$SHA256  $RUNNER_TEMP/termuxfs-aarch64.tar" | sha256sum --check -
+          tar -xf "$RUNNER_TEMP/termuxfs-aarch64.tar" -C "$HOME/termuxfs/aarch64"
+          test -d "$HOME/termuxfs/aarch64/data/data/com.termux/files/usr"
+
+      - name: Checkout pinned GameNative Wine Android/Bionic fork
+        shell: bash
+        run: |
+          set -euo pipefail
+          REPO="$RUNNER_TEMP/gamenative-wine"
+          COMMIT="f3761dbd0f86f0c79be444d379255a42b2ae4f52"
+          git clone https://github.com/GameNative/wine.git "$REPO"
+          git -C "$REPO" checkout --detach "$COMMIT"
+          test "$(git -C "$REPO" rev-parse HEAD)" = "$COMMIT"
+          git -C "$REPO" submodule update --init --recursive
+          git -C "$REPO" submodule status --recursive > "$RUNNER_TEMP/wine-submodules.txt"
+          ! grep -Eq '^[-+U]' "$RUNNER_TEMP/wine-submodules.txt"
+          echo "$COMMIT" > "$RUNNER_TEMP/wine-source-commit.txt"
+
+      - name: Generate Wine build system
+        working-directory: ${{ runner.temp }}/gamenative-wine
+        run: bash autogen.sh
+
+      - name: Build native Wine tools
+        working-directory: ${{ runner.temp }}/gamenative-wine
+        run: bash build-scripts/build-step0.sh
+
+      - name: Build Android SysV shared-memory helper
+        working-directory: ${{ runner.temp }}/gamenative-wine
+        run: bash build-scripts/build-step-arm64ec.sh --build-sysvshm
+
+      - name: Configure ARM64EC Android/Bionic Wine
+        working-directory: ${{ runner.temp }}/gamenative-wine
+        run: bash build-scripts/build-step-arm64ec.sh --configure
+
+      - name: Compile Wine
+        working-directory: ${{ runner.temp }}/gamenative-wine
+        run: bash build-scripts/build-step-arm64ec.sh --build
+
+      - name: Install and validate ARM64 host binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$HOME/compiled-files-aarch64"
+          for binary in bin/wine bin/wineserver bin/wineboot; do
+            test -s "$binary"
+            readelf -h "$binary" | grep -q "Machine:.*AArch64"
+          done
+          find lib/wine -type f -name '*.so' -print -quit | grep -q .
+          readelf -h "$(find lib/wine -type f -name '*.so' -print -quit)" | grep -q "Machine:.*AArch64"
+
+          mkdir -p "$RUNNER_TEMP/wakedroid-wine-artifact"
+          cp -a bin lib share "$RUNNER_TEMP/wakedroid-wine-artifact/"
+          cp "$RUNNER_TEMP/wine-source-commit.txt" "$RUNNER_TEMP/wakedroid-wine-artifact/"
+          cp "$RUNNER_TEMP/wine-submodules.txt" "$RUNNER_TEMP/wakedroid-wine-artifact/"
+          cat > "$RUNNER_TEMP/wakedroid-wine-artifact/BUILD-STATUS.txt" <<'EOF'
+          EXPERIMENTAL COMPONENT ONLY - NOT A PLAYABLE RUNTIME.
+          This is Android/Bionic ARM64EC Wine output from the pinned GameNative/wine fork.
+          The upstream ARM64EC build disables wineandroid_drv and enables the X11 path.
+          This artifact does not include a verified Android display/input bridge, a completed
+          x86/x64 emulator module set, an initialized on-device Wine prefix, or Alan Wake tests.
+          Do not install it as the current alanwake-runtime.zip; its package layout is different.
+          EOF
+          cd "$RUNNER_TEMP/wakedroid-wine-artifact"
+          find . -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          tar -czf "$GITHUB_WORKSPACE/wakedroid-wine-bionic-arm64ec.tar.gz" .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experimental-wine-bionic-arm64ec
+          path: wakedroid-wine-bionic-arm64ec.tar.gz
+          if-no-files-found: error
+          retention-days: 30
