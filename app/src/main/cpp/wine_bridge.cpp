@@ -1,7 +1,5 @@
 #include <sys/stat.h>
 #include <fstream>
-#include <cerrno>
-#include <cstring>
 #include <cstdint>
 #include <string>
 #include <array>
@@ -11,6 +9,8 @@ bool gameExists(const std::string& path) {
     struct stat s{};
     return stat(path.c_str(), &s) == 0 && S_ISREG(s.st_mode);
 }
+enum class RuntimeState { MissingGame, InvalidExecutable, MissingComponent, AdapterUnavailable };
+struct RuntimeReport { RuntimeState state; std::string detail; };
 static bool validWindowsExe(const std::string& path) {
     std::ifstream f(path, std::ios::binary | std::ios::ate);
     const auto size = f.tellg();
@@ -29,9 +29,9 @@ static bool validWindowsExe(const std::string& path) {
     unsigned char magic[2]{}; if (!f.read(reinterpret_cast<char*>(magic), 2)) return false;
     return machine == 0x014c ? magic[0] == 0x0b && magic[1] == 0x01 : magic[0] == 0x0b && magic[1] == 0x02;
 }
-std::string preflight(const std::string& game, const std::string& runtime) {
-    if (!gameExists(game)) return "Game executable missing: " + game;
-    if (!validWindowsExe(game)) return "Invalid or unsupported Windows x86/x64 PE executable: " + game;
+static RuntimeReport inspectRuntime(const std::string& game, const std::string& runtime) {
+    if (!gameExists(game)) return {RuntimeState::MissingGame, "Game executable missing: " + game};
+    if (!validWindowsExe(game)) return {RuntimeState::InvalidExecutable, "Invalid or unsupported Windows x86/x64 PE executable: " + game};
     constexpr std::array<const char*, 4> files{
         "bin/box64", "bin/wine", "bin/wineserver", "manifest.sha256"
     };
@@ -39,10 +39,13 @@ std::string preflight(const std::string& game, const std::string& runtime) {
         struct stat s{};
         auto full = runtime + "/" + p;
         if (stat(full.c_str(), &s) != 0 || !S_ISREG(s.st_mode))
-            return "Runtime component missing: " + full;
+            return {RuntimeState::MissingComponent, "Runtime component missing: " + full};
     }
     // This is deliberately a fail-closed boundary. No Linux executable is invoked
     // until an Android-compatible backend is implemented and verified.
-    return "Runtime files present, but Android execution adapter is not implemented; Wineboot and game launch are disabled.";
+    return {RuntimeState::AdapterUnavailable, "Runtime files present, but Android execution adapter is not implemented; Wineboot and game launch are disabled."};
+}
+std::string preflight(const std::string& game, const std::string& runtime) {
+    return inspectRuntime(game, runtime).detail;
 }
 }
