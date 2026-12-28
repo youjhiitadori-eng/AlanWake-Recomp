@@ -11,11 +11,10 @@ extern "C" JNIEXPORT jint JNICALL Java_com_wakedroid_launcher_NativeBridge_launc
     if (!g) return -1;
     const char* r=e->GetStringUTFChars(runtime,nullptr);
     if (!r) {e->ReleaseStringUTFChars(game,g); return -1;}
-    bool exists=wake::gameExists(g);
-    last=wake::preflight(g,r);
+    int result=wake::preflight(g,r,last);
     e->ReleaseStringUTFChars(game,g);
     e->ReleaseStringUTFChars(runtime,r);
-    return exists ? -2 : -1;
+    return result;
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_com_wakedroid_launcher_NativeBridge_sendInput(JNIEnv*,jclass,jstring,jboolean){return JNI_FALSE;}
 extern "C" JNIEXPORT jboolean JNICALL Java_com_wakedroid_launcher_NativeBridge_sendMouse(JNIEnv*,jclass,jfloat,jfloat){return JNI_FALSE;}
