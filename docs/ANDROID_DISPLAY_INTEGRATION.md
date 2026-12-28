@@ -1,0 +1,37 @@
+# Android display and input integration plan
+
+## Verified upstream reference
+
+The GameNative Android app provides a concrete implementation pattern for the Wine `winex11` path:
+
+- `com.winlator.xenvironment.components.XServerComponent` starts an in-process X server over a Unix-domain socket using `XConnectorEpoll`.
+- `com.winlator.widget.XServerView` is a `SurfaceView` and forwards Android `SurfaceHolder.Callback` lifecycle events to the selected renderer.
+- `com.winlator.renderer.ASurfaceRenderer` binds the X server's window/drawable model to an Android `Surface` through JNI and `libasurface_renderer.so`.
+- The same view layer exposes an FPS cap hook and handles surface recreation/reattachment.
+
+Reference repository: https://github.com/utkarshdalal/GameNative
+
+This is a real Android presentation path for Wine's X11 windows. It is not the same as a Wine Android driver that renders directly to `ANativeWindow`, and it is not a drop-in single Java class. It depends on the X server protocol implementation, connector, drawable/window model, renderer classes, native library, resources and input plumbing.
+
+## WakeDroid integration strategy
+
+Keep the product UI as a dedicated Alan Wake launcher. Reuse only the minimum compatible display/runtime components under their original licenses and preserve attribution; do not import GameNative's launcher, container manager or unrelated screens.
+
+1. Pin a known GameNative source revision and inspect all licenses for the X server, connector, renderer and native code.
+2. Identify the smallest dependency closure for `XServerComponent`, `XServerView`, `ASurfaceRenderer` and input dispatch.
+3. Add a separate `GameDisplayActivity` with a full-screen `SurfaceView`, one X server instance and a controlled session lifecycle.
+4. Start the X server on an app-private Unix socket and set the Wine environment's `DISPLAY`/socket variables to that endpoint.
+5. Wire touch overlay, keyboard, mouse and Android gamepad events into the X server input device manager.
+6. Handle `surfaceCreated`, `surfaceChanged`, `surfaceDestroyed`, pause/resume and process termination without leaving wineserver orphaned.
+7. Add an end-to-end X11 smoke test with a tiny Windows GUI app before launching Alan Wake.
+
+## Renderer plan
+
+- Initial compatibility target: Vulkan or SurfaceFlinger-backed renderer, selected only after device capability checks.
+- Keep the renderer behind a WakeDroid interface so Vulkan and OpenGL can be selected without changing Wine launch code.
+- Do not expose renderer options as functional until they are passed to the renderer and verified on a device.
+- Keep a software/low-resolution fallback only if the chosen X server implementation supports it and the measured performance is acceptable.
+
+## Current state
+
+None of the X server or Android display integration above is implemented in WakeDroid yet. The current `GameActivity` is still a preflight/status screen. The verified Proton WCP is a separate CI artifact and is not installed or launched by the APK.
