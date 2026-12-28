@@ -62,7 +62,7 @@ final class WcpExtractor {
                 } else if (entry.isSymbolicLink()) {
                     String target = entry.getLinkName();
                     Path targetPath = Paths.get(target);
-                    if (targetPath.isAbsolute()) throw new IOException("Absolute symlink rejected: " + name);
+                    if (targetPath.isAbsolute()) continue; // Drop upstream machine-specific absolute drive mappings.
                     Path resolved = output.getParentFile().toPath().resolve(targetPath).normalize();
                     if (!resolved.startsWith(root.toPath())) throw new IOException("Symlink escapes WCP root: " + name);
                     links.add(new Link(output, target));
