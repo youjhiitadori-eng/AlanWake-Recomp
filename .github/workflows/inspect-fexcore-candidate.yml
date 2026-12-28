@@ -62,6 +62,7 @@ jobs:
           import json, pathlib, sys
           root = pathlib.Path(sys.argv[1])
           version = sys.argv[2]
+          report_path = pathlib.Path(sys.argv[3])
           profiles = list(root.rglob("profile.json"))
           if not profiles:
               raise SystemExit("No profile.json found; component layout is not understood.")
