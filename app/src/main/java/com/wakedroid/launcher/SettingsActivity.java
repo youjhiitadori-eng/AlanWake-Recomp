@@ -6,15 +6,15 @@ import android.widget.*;
 public final class SettingsActivity extends Activity {
  @Override protected void onCreate(Bundle s){
   super.onCreate(s);setContentView(R.layout.activity_settings);
-  bind(R.id.renderer,"renderer",new String[]{"DXVK","Vulkan Native (experimental)","OpenGL (experimental)"});
-  bind(R.id.resolution,"resolution",new String[]{"640x360","854x480","1280x720","1920x1080"});
-  bind(R.id.fps,"fps",new String[]{"30","60","90","120","Unlimited"});
-  bind(R.id.msaa,"msaa",new String[]{"Off","2x","4x"});
-  bind(R.id.box64,"box64",new String[]{"Performance","Balanced","Compatible"});
+  bind(R.id.renderer,"renderer",new String[]{"DXVK (belum tersedia)","Vulkan Native (belum tersedia)","OpenGL Native (belum tersedia)"});
+  bind(R.id.resolution,"resolution",new String[]{"640x360 (tersimpan)","854x480 (tersimpan)","1280x720 (tersimpan)","1920x1080 (tersimpan)"});
+  bind(R.id.fps,"fps",new String[]{"30 FPS (tersimpan)","60 FPS (tersimpan)","90 FPS (tersimpan)","120 FPS (tersimpan)","Unlimited (tersimpan)"});
+  bind(R.id.msaa,"msaa",new String[]{"Off (tersimpan)","2x (tersimpan)","4x (tersimpan)"});
+  bind(R.id.box64,"box64",new String[]{"Performance (tersimpan)","Balanced (tersimpan)","Compatible (tersimpan)"});
   Switch vs=findViewById(R.id.vsync);vs.setChecked(p().getBoolean("vsync",false));
   vs.setOnCheckedChangeListener((b,c)->p().edit().putBoolean("vsync",c).apply());
   findViewById(R.id.touch_editor).setOnClickListener(v->startActivity(new Intent(this,ControlsEditorActivity.class)));
-  findViewById(R.id.reset_prefix).setOnClickListener(v->new AlertDialog.Builder(this).setMessage("Reset prefix belum tersedia tanpa runtime.").setPositiveButton("OK",null).show());
+  findViewById(R.id.reset_prefix).setOnClickListener(v->new AlertDialog.Builder(this).setMessage("Reset prefix belum tersedia karena runtime Android belum terpasang.").setPositiveButton("OK",null).show());
  }
  private android.content.SharedPreferences p(){return getSharedPreferences("wake_settings",MODE_PRIVATE);}
  private void bind(int id,String key,String[] values){
