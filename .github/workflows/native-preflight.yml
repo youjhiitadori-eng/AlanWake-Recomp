@@ -1,0 +1,20 @@
+name: Native preflight regression
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile native preflight tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror \
+            app/src/main/cpp/wine_bridge.cpp \
+            app/src/main/cpp/tests/preflight_test.cpp \
+            -o /tmp/wakedroid-preflight-test
+      - name: Run tests
+        run: /tmp/wakedroid-preflight-test
