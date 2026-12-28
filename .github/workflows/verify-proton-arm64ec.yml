@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/verify-proton-arm64ec.yml"
       - "tools/validate_proton_wcp.py"
+      - "tools/audit_proton_bionic_deps.py"
       - "runtime/upstream-proton-arm64ec.json"
 
 permissions:
@@ -73,6 +74,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/proton-wcp"
           zstd -dc "$RUNNER_TEMP/$ASSET_NAME" | tar --no-same-owner -xf - -C "$RUNNER_TEMP/proton-wcp"
           python3 tools/validate_proton_wcp.py --root "$RUNNER_TEMP/proton-wcp" --version "$PROTON_VERSION"
+          python3 tools/audit_proton_bionic_deps.py --root "$RUNNER_TEMP/proton-wcp" --output "$RUNNER_TEMP/proton-dependency-audit.json"
 
       - name: Write provenance report
         shell: bash
@@ -93,6 +95,7 @@ jobs:
           Scope: component validation only; not an integrated or playable WakeDroid runtime.
           EOF
           cp "$RUNNER_TEMP/wcp-files.txt" "$RUNNER_TEMP/wakedroid-proton/WCP-FILE-LIST.txt"
+          cp "$RUNNER_TEMP/proton-dependency-audit.json" "$RUNNER_TEMP/wakedroid-proton/"
 
       - uses: actions/upload-artifact@v4
         with:
