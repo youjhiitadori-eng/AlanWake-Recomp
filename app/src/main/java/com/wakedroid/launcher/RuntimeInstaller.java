@@ -14,7 +14,10 @@ public final class RuntimeInstaller {
     public static synchronized File install(Context ctx) throws IOException {
         File stage = new File(ctx.getFilesDir(), "runtime.tmp");
         File dst = new File(ctx.getFilesDir(), "runtime");
-        if (dst.exists()) throw new IOException("Runtime already installed; explicit replacement required");
+        if (dst.isDirectory()) {
+            try { verifyManifest(dst); return dst; }
+            catch (IOException invalid) { remove(dst); }
+        } else if (dst.exists()) { throw new IOException("Invalid runtime path"); }
         remove(stage);
         if (!stage.mkdirs()) throw new IOException("Cannot create staging directory");
         try {
