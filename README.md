@@ -23,6 +23,7 @@ CI uses JDK 17, Gradle 8.9, Android SDK 35, NDK 26.3.11579264 and CMake 3.22.1. 
 
 - [Android Bionic Wine component status](docs/ANDROID_BIONIC_WINE.md)
 - [Android display/input integration plan](docs/ANDROID_DISPLAY_INTEGRATION.md)
+- [ARM64EC/FEX runtime requirements](docs/ARM64EC_FEX_REQUIREMENTS.md)
 - [Runtime component architecture and acceptance gates](docs/RUNTIME_COMPONENTS.md)
 - [Runtime status](docs/RUNTIME_STATUS.md)
 - [Gameplay test checklist](docs/GAMEPLAY_TEST.md)
