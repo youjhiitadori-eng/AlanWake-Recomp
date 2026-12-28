@@ -1,0 +1,2 @@
+# Native engine prototype
+Android NativeActivity + C++17 + EGL/OpenGL ES 3. The test scene is a rotating triangle, not Alan Wake gameplay. Lifecycle creates/releases EGL resources; FPS is logged every two seconds under AWRecomp. Vulkan, input, assets, audio and settings integration are not implemented. Build with existing Gradle workflow and test on a physical device.
