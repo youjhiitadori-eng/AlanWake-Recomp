@@ -13,6 +13,8 @@ Reference repository: https://github.com/utkarshdalal/GameNative
 
 This is a real Android presentation path for Wine's X11 windows. It is not the same as a Wine Android driver that renders directly to `ANativeWindow`, and it is not a drop-in single Java class. It depends on the X server protocol implementation, connector, drawable/window model, renderer classes, native library, resources and input plumbing.
 
+**License constraint:** the inspected GameNative repository is GPL-3.0. Copying or adapting its X server/renderer code into a distributed WakeDroid build may make the combined derivative subject to GPL-3.0 source-distribution and notice requirements. Do not copy these classes or native libraries into WakeDroid until the project owner explicitly accepts that licensing model and a complete third-party source/notice plan is in place. The current document uses GameNative as an architectural reference only.
+
 ## WakeDroid integration strategy
 
 Keep the product UI as a dedicated Alan Wake launcher. Reuse only the minimum compatible display/runtime components under their original licenses and preserve attribution; do not import GameNative's launcher, container manager or unrelated screens.
