@@ -6,15 +6,22 @@ The pinned Proton 11.0-3 ARM64EC WCP is an Android/Bionic Wine build with ARM64E
 
 ## Separate FEX component
 
-The current GameNative upstream manifest (updated 2026-12-22) identifies
-`2611-gn-14` as the Bionic FEXCore component:
-`https://downloads.gamenative.app/FEXCore-2611-gn-14.wcp`. WakeDroid records
-this candidate in `runtime/upstream-fexcore-bionic.json`.
+The current GameNative upstream manifest identifies `2611-gn-14` as the
+Bionic FEXCore component. WakeDroid downloaded and inspected
+`https://downloads.gamenative.app/FEXCore-2611-gn-14.wcp` in CI.
 
-**Important:** this is discovery only. The WCP has not yet been downloaded,
-checksum-pinned, archive/profile-inspected or tested against the pinned Proton
-11.0-3 WCP. Do not install or bundle it yet. FEXCore is a separate component,
-not something included in the Wine WCP.
+Verified package details:
+- SHA-256: `6d33d7e10379b8a7b7d19b96e760a4a566a936b69036ca274563457bb172ac38`
+- Format: XZ-compressed tar, with a `profile.json` of type `FEXCore`.
+- Profile maps `libarm64ecfex.dll`, `libwow64fex.dll`,
+  `FEXOfflineCompiler64.exe`, and `FEXOfflineCompiler32.exe` into `${system32}`.
+- `libarm64ecfex.dll` PE machine: `0x8664`; `libwow64fex.dll`: `0xaa64`.
+- The exact profile, file set, PE headers and checksum are now enforced by
+  `tools/validate_fexcore_wcp.py` in CI.
+
+This is archive/profile verification only. It does not prove the FEX DLLs
+actually load in the pinned Proton prefix or that the x86 game runs on Android.
+FEXCore is a separate component, not included in the Wine WCP.
 
 Reference: https://github.com/utkarshdalal/GameNative/blob/master/manifest.json
 
@@ -41,6 +48,18 @@ supports process shutdown.
 This is only a reusable primitive. It is deliberately not wired into Play:
 the WCP's actual library layout/dependencies and matching FEXCore are not yet
 validated, and no physical-device Wineboot test has passed.
+
+## Alan Wake executable architecture
+
+The original Windows Alan Wake release is documented as a 32-bit x86
+executable. WakeDroid must therefore validate and support the WoW64/32-bit path,
+not merely start an ARM64EC Wine host or a 64-bit Windows test program. The
+FEXCore package does include both `libarm64ecfex.dll` and `libwow64fex.dll`,
+but their presence in the package is not proof of a working 32-bit guest path.
+The game's actual PE header and dependent DLLs must be checked from the user's
+own game folder.
+
+Reference: PCGamingWiki's original Alan Wake technical-spec table.
 
 ## WakeDroid integration order
 
