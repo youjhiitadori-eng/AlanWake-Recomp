@@ -18,6 +18,8 @@ jobs:
      with:
       gradle-version: '8.9'
    - uses: android-actions/setup-android@v3
+     with:
+      packages: 'platform-tools'
    - name: Install SDK
      run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;26.3.11579264" "cmake;3.22.1"
    - name: Build installable debug APK
@@ -26,3 +28,4 @@ jobs:
      with:
       name: WakeDroid-arm64-debug
       path: app/build/outputs/apk/debug/app-debug.apk
+      if-no-files-found: error
