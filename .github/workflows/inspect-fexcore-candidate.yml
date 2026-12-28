@@ -44,6 +44,9 @@ jobs:
           curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' "$FEX_URL" -o "$RUNNER_TEMP/$FEX_NAME"
           test "$(stat -c '%s' "$RUNNER_TEMP/$FEX_NAME")" -gt 100000
           sha256sum "$RUNNER_TEMP/$FEX_NAME" | tee "$RUNNER_TEMP/fexcore-sha256.txt"
+          EXPECTED_SHA="$(python3 -c 'import json; print(json.load(open("runtime/upstream-fexcore-bionic.json"))["asset"]["sha256"])')"
+          ACTUAL_SHA="$(sha256sum "$RUNNER_TEMP/$FEX_NAME" | cut -d' ' -f1)"
+          test "$ACTUAL_SHA" = "$EXPECTED_SHA"
           file "$RUNNER_TEMP/$FEX_NAME"
           xz -t "$RUNNER_TEMP/$FEX_NAME"
           xz -dc "$RUNNER_TEMP/$FEX_NAME" | tar -tf - > "$RUNNER_TEMP/fexcore-files.txt"
@@ -58,6 +61,7 @@ jobs:
           PY
           mkdir -p "$RUNNER_TEMP/fexcore"
           xz -dc "$RUNNER_TEMP/$FEX_NAME" | tar --no-same-owner -xf - -C "$RUNNER_TEMP/fexcore"
+          python3 tools/validate_fexcore_wcp.py --root "$RUNNER_TEMP/fexcore" --manifest runtime/upstream-fexcore-bionic.json
           python3 - "$RUNNER_TEMP/fexcore" "$FEX_VERSION" "$RUNNER_TEMP/fexcore-inspection.json" <<'PY'
           import json, pathlib, sys
           root = pathlib.Path(sys.argv[1])
