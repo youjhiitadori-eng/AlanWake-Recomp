@@ -46,8 +46,20 @@ jobs:
           python3 tools/validate_runtime.py "$RUNNER_TEMP/alanwake-runtime.zip"
           mkdir -p app/src/main/assets/runtime
           cp "$RUNNER_TEMP/alanwake-runtime.zip" app/src/main/assets/runtime/alanwake-runtime.zip
+      - name: Run native preflight regression tests
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -Wall -Wextra -Werror \\
+            app/src/main/cpp/wine_bridge.cpp \\
+            app/src/main/cpp/tests/preflight_test.cpp \\
+            -o "$RUNNER_TEMP/wakedroid-preflight-test"
+          "$RUNNER_TEMP/wakedroid-preflight-test"
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
+      - name: Verify APK application ID
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging app/build/outputs/apk/debug/app-debug.apk | grep -F "package: name='com.alanwakerecomp'"
       - name: Verify packaged runtime for manual builds
         if: github.event_name == 'workflow_dispatch'
         run: |
