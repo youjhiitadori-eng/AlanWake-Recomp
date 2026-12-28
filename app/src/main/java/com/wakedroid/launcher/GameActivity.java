@@ -38,13 +38,13 @@ public final class GameActivity extends Activity {
                 String diagnostic = NativeBridge.diagnostic();
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed())
-                        status.setText("RUNTIME STATUS " + result + "\\n" + diagnostic);
+                        status.setText("RUNTIME STATUS " + result + "\n" + diagnostic);
                 });
             } catch (Exception error) {
                 String message = error.getMessage();
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed())
-                        status.setText("RUNTIME / STARTUP ERROR\\n"
+                        status.setText("RUNTIME / STARTUP ERROR\n"
                                 + (message == null ? error.getClass().getSimpleName() : message));
                 });
             }
