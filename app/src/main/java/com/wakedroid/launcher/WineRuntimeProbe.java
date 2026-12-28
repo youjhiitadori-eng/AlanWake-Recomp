@@ -28,6 +28,9 @@ public final class WineRuntimeProbe {
             env.put("WINEDLLPATH", wineLibs.getAbsolutePath());
             env.put("WINEARCH", "win64");
             env.put("WINEDEBUG", "-all");
+            env.put("PATH", new File(proton, "bin").getAbsolutePath() + File.pathSeparator + "/system/bin");
+            env.put("REDIRECT_EXEC__PROC_SELF_EXE", new File(proton, "bin/wine").getAbsolutePath());
+            env.put("WINE_NO_DUPLICATE_EXPLORER", "1");
             env.put("WINEESYNC", "0");
             env.put("WINEFSYNC", "0");
             env.put("DISPLAY", "");
@@ -37,7 +40,7 @@ public final class WineRuntimeProbe {
                     runtime,
                     wineboot,
                     runtime,
-                    Arrays.asList(hostLibs),
+                    Arrays.asList(hostLibs, wineLibs, new File("/system/lib64")),
                     Arrays.asList("-u"),
                     env);
 
