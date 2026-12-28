@@ -1,36 +1,46 @@
-# Experimental Android/Bionic Wine component
+# Android/Bionic Wine component status
 
-WakeDroid now has a separate build pipeline for an ARM64 Android/Bionic Wine component:
+WakeDroid now uses a checksum-pinned upstream ARM64EC Proton/Wine package as the preferred runtime component candidate.
 
-- Workflow: `.github/workflows/android-bionic-wine.yml`
-- Upstream: https://github.com/GameNative/wine
-- Pinned source commit: `f3761dbd0f86f0c79be444d379255a42b2ae4f52`
-- Android NDK: 27.3.13750724
-- LLVM-MinGW: 20250920 (archive SHA-256 is verified in the workflow)
-- Termux ARM64 sysroot: GameNative `build-20260218` (archive SHA-256 is verified in the workflow)
+## Preferred upstream component
 
-The workflow compiles the upstream fork's ARM64EC Wine configuration and uploads an isolated component artifact. It does not add Wine binaries to the APK and it does not package user game files.
+- Repository: https://github.com/GameNative/proton-wine
+- Release: `proton-11.0-3-20261226`
+- Package: `proton-11.0-3-arm64ec.wcp`
+- Asset size: 118,642,731 bytes
+- SHA-256: `10891c3fd67ee563871c6533da59c091fcbf4245f59dfc4702354949fc37a4e6`
+- Upstream Wine commit: `96a587e26b936758bc3ca5b39faf8003a1883be3`
+- Android target: API 28, with 16 KB page-size support stated by upstream.
 
-## Important limitations
+The release includes Android/Bionic fixes, ARM64EC support and FEX integration hooks. It is an upstream testing release and its publisher warns that instability or crashes are possible. It is a Wine component, not a complete WakeDroid package.
 
-This is deliberately **not marked as a playable runtime**.
+## Automated validation
 
-The pinned upstream ARM64EC build script uses Android/Bionic host compilation, but configures `--enable-wineandroid_drv=no` and enables the X11 path. That means the current build does not provide the Android-native Wine display driver needed to render directly into WakeDroid's `ANativeWindow`. It also does not establish that the required x86/x64 translation modules, audio bridge, input bridge, or Android process lifecycle are complete.
+Workflow: `.github/workflows/verify-proton-arm64ec.yml`
 
-The existing `RuntimeInstaller` still expects the older `alanwake-runtime.zip` layout with a glibc rootfs and standalone Box64. The Bionic Wine artifact has a different layout and must **not** be passed to that installer or renamed to `alanwake-runtime.zip`.
+It downloads the pinned upstream asset, checks the SHA-256 digest, validates archive paths before extraction, checks the WCP profile and required Wine files, and verifies the host executables are AArch64 ELF. It uploads a separate validation artifact for inspection. The WCP is **not** bundled into the APK by this workflow.
+
+## Experimental source build
+
+Workflow: `.github/workflows/android-bionic-wine.yml`
+
+This manual-only workflow is retained as a source-build experiment. Its first run failed: the pinned GameNative/Wine patch stack did not apply cleanly to that source revision, the configure step lacked fontconfig development files, and no Makefile was generated. A later configure attempt has not yet produced a validated artifact. Do not use its output as a runtime.
+
+## Important integration limits
+
+The upstream Proton release describes Android/Bionic fixes but also lists winex11 window, keyboard, mouse and desktop support. It does not provide WakeDroid's own integrated Android `ANativeWindow` display surface or touch overlay bridge. WakeDroid still needs an Android display/input integration layer, audio routing, FEX/ARM64EC guest execution support on the target device, process lifecycle handling, prefix installation, and physical-device testing.
+
+The current `RuntimeInstaller` expects an older glibc/Box64 ZIP layout and intentionally rejects it. Do not rename the WCP to `alanwake-runtime.zip`. A separate safe WCP installer and manifest must be implemented before the component can be installed by WakeDroid.
 
 ## Next integration gates
 
-1. Inspect the generated ELF and PE inventory and verify every host library is Android/Bionic ARM64.
-2. Build and package the matching ARM64EC x86-64 and i386 translation modules with exact source provenance.
-3. Implement a Wine display driver/transport that presents frames through Android `ANativeWindow` without requiring an external X server.
-4. Implement input, audio, surface lifecycle, suspend/resume, and clean process shutdown.
-5. Add a new signed/checksummed Bionic runtime manifest and transactional installer; reject all unknown layouts.
-6. Run Wineboot and a small Windows test program on a physical ARM64 Android device before attempting Alan Wake.
-7. Test Alan Wake using a user-owned PC installation and record real device/GPU/renderer logs.
+1. Inspect the verified WCP profile, file inventory, ELF dependencies and license notices.
+2. Implement a dedicated WCP installer with path traversal protection, SHA-256 verification, transactional extraction and rollback.
+3. Integrate an Android display server/surface transport that can present Wine windows inside WakeDroid without exposing container-management UI.
+4. Implement touch, keyboard, mouse and gamepad input translation.
+5. Integrate audio and lifecycle handling (pause, resume, rotation, shutdown).
+6. Verify FEX/ARM64EC execution support and required libraries on actual ARM64 Android devices.
+7. Run Wineboot and a small Windows test executable on physical hardware.
+8. Test a user-owned Alan Wake PC installation and record GPU, renderer, resolution, FPS and crash logs.
 
-## Why Hangover is not the Android host runtime
-
-The separate experimental Hangover workflow builds ARM64 Linux Wine and PE emulator DLLs. Upstream Hangover targets ARM64 Linux, while FEX's FAQ says the full FEX Linux emulator does not target Android. These artifacts remain useful research inputs but are not Android/Bionic binaries and cannot be copied into the APK as-is.
-
-No proprietary Alan Wake assets are included. Preserve Wine's LGPL notices and all third-party license/source notices when distributing any runtime binaries.
+No proprietary Alan Wake game assets are included. Preserve Wine's LGPL notices and all third-party license/source notices when distributing runtime binaries.
