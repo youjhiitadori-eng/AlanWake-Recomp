@@ -1,5 +1,7 @@
 #include <sys/stat.h>
 #include <fstream>
+#include <cerrno>
+#include <cstring>
 #include <cstdint>
 #include <string>
 #include <array>
@@ -39,6 +41,8 @@ std::string preflight(const std::string& game, const std::string& runtime) {
         if (stat(full.c_str(), &s) != 0 || !S_ISREG(s.st_mode))
             return "Runtime component missing: " + full;
     }
-    return "Runtime core paths exist; Wine launch/display/input remain unverified.";
+    // This is deliberately a fail-closed boundary. No Linux executable is invoked
+    // until an Android-compatible backend is implemented and verified.
+    return "Runtime files present, but Android execution adapter is not implemented; Wineboot and game launch are disabled.";
 }
 }
