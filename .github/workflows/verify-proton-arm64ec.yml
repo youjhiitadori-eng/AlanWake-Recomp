@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/verify-proton-arm64ec.yml"
       - "tools/validate_proton_wcp.py"
+      - "runtime/upstream-proton-arm64ec.json"
 
 permissions:
   contents: read
@@ -15,14 +16,26 @@ jobs:
   verify-proton-wcp:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    env:
-      RELEASE_TAG: proton-11.0-3-20261226
-      ASSET_NAME: proton-11.0-3-arm64ec.wcp
-      ASSET_ID: "944114585"
-      ASSET_SHA256: "10891c3fd67ee563871c6533da59c091fcbf4245f59dfc4702354949fc37a4e6"
-      PROTON_VERSION: "11.0-3"
     steps:
       - uses: actions/checkout@v4
+
+      - name: Load pinned runtime manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          import json
+          from pathlib import Path
+          m = json.loads(Path("runtime/upstream-proton-arm64ec.json").read_text())
+          a = m["asset"]
+          u = m["upstream"]
+          print(f"RELEASE_TAG={u['release_tag']}")
+          print(f"ASSET_NAME={a['name']}")
+          print(f"ASSET_ID={a['id']}")
+          print(f"ASSET_SHA256={a['sha256']}")
+          print(f"ASSET_URL={a['url']}")
+          print(f"PROTON_VERSION={m['version']}")
+          PY
 
       - name: Install archive tools
         run: |
@@ -33,8 +46,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          URL="https://github.com/GameNative/proton-wine/releases/download/${RELEASE_TAG}/${ASSET_NAME}"
-          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' "$URL" -o "$RUNNER_TEMP/$ASSET_NAME"
+          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' "$ASSET_URL" -o "$RUNNER_TEMP/$ASSET_NAME"
           echo "${ASSET_SHA256}  $RUNNER_TEMP/$ASSET_NAME" | sha256sum --check -
           test "$(stat -c '%s' "$RUNNER_TEMP/$ASSET_NAME")" -gt 100000000
           zstd -t "$RUNNER_TEMP/$ASSET_NAME"
