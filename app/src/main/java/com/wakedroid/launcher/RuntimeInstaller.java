@@ -26,7 +26,13 @@ public final class RuntimeInstaller {
             long total = 0;
             HashSet<String> seen = new HashSet<>();
             String root = stage.getCanonicalPath() + File.separator;
-            try (ZipInputStream zip = new ZipInputStream(ctx.getAssets().open("runtime/alanwake-runtime.zip"))) {
+            InputStream runtimeAsset;
+            try {
+                runtimeAsset = ctx.getAssets().open("runtime/alanwake-runtime.zip");
+            } catch (FileNotFoundException missing) {
+                throw new IOException("Runtime Android belum dibundel ke APK. Wine ARM64 Android dan display backend masih dalam tahap build.", missing);
+            }
+            try (ZipInputStream zip = new ZipInputStream(runtimeAsset)) {
                 ZipEntry e;
                 byte[] buf = new byte[32768];
                 while ((e = zip.getNextEntry()) != null) {
