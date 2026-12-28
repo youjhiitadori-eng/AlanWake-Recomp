@@ -5,7 +5,7 @@ android {
  ndkVersion '26.3.11579264'
  defaultConfig {
   applicationId 'com.alanwakerecomp'
-  minSdk 26
+  minSdk 28
   targetSdk 35
   versionCode 1
   versionName '1.0'
@@ -15,4 +15,9 @@ android {
  externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.22.1' } }
  buildTypes { release { minifyEnabled false } }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+ implementation 'org.apache.commons:commons-compress:1.27.1'
+ implementation 'org.tukaani:xz:1.10'
+ implementation 'com.github.luben:zstd-jni:1.5.6-9'
 }
