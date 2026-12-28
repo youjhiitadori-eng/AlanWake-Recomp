@@ -1,0 +1,79 @@
+name: Experimental runtime components
+on:
+  workflow_dispatch:
+    inputs:
+      box64_commit:
+        description: Exact 40-character Box64 commit SHA
+        required: true
+        type: string
+      dxvk_sha256:
+        description: Independently verified SHA-256 of DXVK 2.3.1 release tarball
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  box64-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch immutable Box64 source
+        env:
+          REF: ${{ inputs.box64_commit }}
+        run: |
+          set -euo pipefail
+          [[ "$REF" =~ ^[0-9a-f]{40}$ ]]
+          git clone https://github.com/ptitSeb/box64.git "$RUNNER_TEMP/box64"
+          git -C "$RUNNER_TEMP/box64" checkout --detach "$REF"
+          test "$(git -C "$RUNNER_TEMP/box64" rev-parse HEAD)" = "$REF"
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build
+      - name: Build with Android NDK (Bionic, not glibc)
+        run: |
+          set -euo pipefail
+          cmake -S "$RUNNER_TEMP/box64" -B "$RUNNER_TEMP/box64-build" -G Ninja             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/26.3.11579264/build/cmake/android.toolchain.cmake"             -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26             -DARM64=ON -DARM_DYNAREC=ON -DBOX32=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/box64-build" --target box64
+          exe=$(find "$RUNNER_TEMP/box64-build" -type f -name box64 -print -quit)
+          test -n "$exe"
+          llvm-readelf -h "$exe" | grep -q AArch64
+          mkdir -p out/box64-android
+          cp "$exe" out/box64-android/box64
+          git -C "$RUNNER_TEMP/box64" rev-parse HEAD > out/box64-android/source-commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experimental-box64-android-bionic
+          path: out/box64-android/
+          if-no-files-found: error
+  dxvk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and verify official DXVK release
+        env:
+          EXPECTED: ${{ inputs.dxvk_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED" =~ ^[0-9a-fA-F]{64}$ ]]
+          curl --fail --location --proto '=https' --proto-redir '=https'             https://github.com/doitsujin/dxvk/releases/download/v2.3.1/dxvk-2.3.1.tar.gz -o "$RUNNER_TEMP/dxvk.tar.gz"
+          printf '%s  %s\n' "$EXPECTED" "$RUNNER_TEMP/dxvk.tar.gz" | sha256sum --check -
+          mkdir -p out/dxvk
+          tar -tzf "$RUNNER_TEMP/dxvk.tar.gz" > "$RUNNER_TEMP/members"
+          python3 - "$RUNNER_TEMP/members" <<'PY'
+          import pathlib,sys
+          for line in open(sys.argv[1]):
+              p=pathlib.PurePosixPath(line.strip())
+              if p.is_absolute() or '..' in p.parts:
+                  raise SystemExit('unsafe archive path')
+          PY
+          tar -xzf "$RUNNER_TEMP/dxvk.tar.gz" -C out/dxvk --strip-components=1 --wildcards '*/x32/*.dll' '*/x64/*.dll'
+          for arch in x32 x64; do
+            for dll in d3d10core d3d11 dxgi; do
+              test -s "out/dxvk/$arch/$dll.dll"
+              test "$(head -c 2 "out/dxvk/$arch/$dll.dll")" = MZ
+            done
+          done
+          printf '%s\n' "$EXPECTED" > out/dxvk/source-sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dxvk-2.3.1-verified
+          path: out/dxvk/
+          if-no-files-found: error
