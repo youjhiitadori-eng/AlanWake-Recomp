@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "component": "proton-wine-arm64ec",
+  "upstream": {
+    "repository": "GameNative/proton-wine",
+    "release_tag": "proton-11.0-3-20261226",
+    "wine_source_commit": "96a587e26b936758bc3ca5b39faf8003a1883be3"
+  },
+  "asset": {
+    "name": "proton-11.0-3-arm64ec.wcp",
+    "id": 944114585,
+    "size_bytes": 118642731,
+    "sha256": "10891c3fd67ee563871c6533da59c091fcbf4245f59dfc4702354949fc37a4e6",
+    "url": "https://github.com/GameNative/proton-wine/releases/download/proton-11.0-3-20261226/proton-11.0-3-arm64ec.wcp"
+  },
+  "target": {
+    "android_abi": "arm64-v8a",
+    "host_abi": "aarch64",
+    "guest_abi": "arm64ec",
+    "android_api": 28,
+    "page_size_support_bytes": 16384
+  },
+  "status": "verified-component-not-integrated",
+  "limitations": [
+    "Not bundled into the APK",
+    "Requires Android display and input integration",
+    "Requires verified FEX/ARM64EC execution path",
+    "Requires audio and process lifecycle integration",
+    "Not tested with Alan Wake"
+  ],
+  "license": {
+    "wine": "LGPL-2.1-or-later",
+    "preserve_upstream_notices": true
+  }
+}
