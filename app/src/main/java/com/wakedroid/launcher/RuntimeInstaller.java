@@ -2,6 +2,10 @@ package com.wakedroid.launcher;
 
 import android.content.Context;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Locale;
 import java.util.HashSet;
 import java.util.zip.*;
 
@@ -49,11 +53,51 @@ public final class RuntimeInstaller {
                 if (!new File(stage, "dxvk/" + a + "/" + n + ".dll").isFile()) throw new IOException("Missing DXVK: " + n);
             }
             if (!new File(stage,"manifest.sha256").isFile()) throw new IOException("Missing manifest");
+            verifyManifest(stage);
+            File rootfs = new File(stage, "rootfs-minimal/lib/aarch64-linux-gnu/libc.so.6");
+            if (!rootfs.isFile() || rootfs.length() == 0) throw new IOException("Missing ARM64 rootfs libc");
             if (!stage.renameTo(dst)) throw new IOException("Publish failed");
             return dst;
         } catch (IOException | RuntimeException ex) {
             remove(stage);
             throw ex;
+        }
+    }
+    private static void verifyManifest(File stage) throws IOException {
+        HashSet<String> expected = new HashSet<>();
+        File manifest = new File(stage, "manifest.sha256");
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(new FileInputStream(manifest), StandardCharsets.US_ASCII))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (!line.matches("[0-9a-f]{64}  .+")) throw new IOException("Invalid manifest line");
+                String name = line.substring(66);
+                File file = new File(stage, name);
+                String root = stage.getCanonicalPath() + File.separator;
+                if (!file.getCanonicalPath().startsWith(root) || !file.isFile() || name.equals("manifest.sha256") || !expected.add(name))
+                    throw new IOException("Invalid manifest entry: " + name);
+                try {
+                    MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                    try (InputStream in = new FileInputStream(file)) {
+                        byte[] buffer = new byte[32768]; int n;
+                        while ((n = in.read(buffer)) != -1) digest.update(buffer, 0, n);
+                    }
+                    StringBuilder actual = new StringBuilder();
+                    for (byte b : digest.digest()) actual.append(String.format(Locale.ROOT, "%02x", b & 255));
+                    if (!actual.toString().equals(line.substring(0, 64))) throw new IOException("Checksum mismatch: " + name);
+                } catch (NoSuchAlgorithmException e) { throw new IOException(e); }
+            }
+        }
+        HashSet<String> actual = new HashSet<>();
+        collectFiles(stage, stage, actual);
+        actual.remove("manifest.sha256");
+        if (!actual.equals(expected)) throw new IOException("Manifest does not cover every runtime file");
+    }
+    private static void collectFiles(File root, File dir, HashSet<String> files) throws IOException {
+        File[] children = dir.listFiles();
+        if (children == null) throw new IOException("Cannot list " + dir);
+        for (File child : children) {
+            if (child.isDirectory()) collectFiles(root, child, files);
+            else files.add(root.toPath().relativize(child.toPath()).toString());
         }
     }
     private static void remove(File f) throws IOException {
