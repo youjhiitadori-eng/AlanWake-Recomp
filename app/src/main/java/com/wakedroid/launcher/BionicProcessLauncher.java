@@ -71,7 +71,10 @@ public final class BionicProcessLauncher {
         if (ldPath.length() == 0) throw new IOException("At least one verified runtime library directory is required");
 
         Map<String, String> env = builder.environment();
-        env.remove("LD_PRELOAD");
+        env.clear();
+        env.put("ANDROID_ROOT", "/system");
+        env.put("ANDROID_DATA", "/data");
+        env.put("PATH", "/system/bin");
         env.put("LD_LIBRARY_PATH", ldPath.toString());
         env.put("HOME", new File(root, "home").getAbsolutePath());
         env.put("TMPDIR", new File(root, "tmp").getAbsolutePath());
