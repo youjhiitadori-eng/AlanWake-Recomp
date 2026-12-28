@@ -179,12 +179,15 @@ public final class RuntimeInstaller {
         requireFile(root, "proton/bin/wineserver");
         requireFile(root, "prefix/.wine/drive_c/windows/system32/libarm64ecfex.dll");
         requireFile(root, "prefix/.wine/drive_c/windows/system32/libwow64fex.dll");
+        requireFile(root, "prefix/.wine/dosdevices/z:");
     }
 
     private static boolean isComplete(File root) {
         try {
             verifyInstalledLayout(root);
-            return true;
+            String marker = new String(java.nio.file.Files.readAllBytes(
+                    new File(root, ".wakedroid-runtime").toPath()), "UTF-8");
+            return marker.contains(PROTON_SHA256) && marker.contains(FEX_SHA256);
         } catch (Exception ignored) {
             return false;
         }
