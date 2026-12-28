@@ -59,12 +59,18 @@ public final class RuntimeInstaller {
             verifyManifest(stage);
             File rootfs = new File(stage, "rootfs-minimal/lib/aarch64-linux-gnu/libc.so.6");
             if (!rootfs.isFile() || rootfs.length() == 0) throw new IOException("Missing ARM64 rootfs libc");
+            // A glibc rootfs alone is not an Android execution backend.
+            // Never report this bundle as installed until a verified Android adapter exists.
+            throwIfNoAndroidAdapter(stage);
             if (!stage.renameTo(dst)) throw new IOException("Publish failed");
             return dst;
         } catch (IOException | RuntimeException ex) {
             remove(stage);
             throw ex;
         }
+    }
+    private static void throwIfNoAndroidAdapter(File stage) throws IOException {
+        throw new IOException("Runtime unavailable: no verified Android Bionic execution adapter. Linux ARM64 Wine/rootfs cannot be launched directly. Build the Android adapter and validate Wineboot before enabling Play.");
     }
     private static void verifyManifest(File stage) throws IOException {
         HashSet<String> expected = new HashSet<>();
