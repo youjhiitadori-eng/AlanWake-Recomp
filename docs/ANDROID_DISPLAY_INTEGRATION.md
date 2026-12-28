@@ -15,6 +15,22 @@ This is a real Android presentation path for Wine's X11 windows. It is not the s
 
 ## Confirmed Proton host dependency gaps
 
+The CI ELF audit scanned 49 AArch64 ELF objects in the pinned Proton WCP.
+The Wine host executable itself requests `/system/bin/linker64` and has only
+`libdl.so` and `libc.so` as direct dependencies. However, runtime Wine
+modules reference libraries not included in the WCP or guaranteed by Android:
+
+- Display: `libX11.so`, `libXext.so`, `libandroid-sysvshm.so`.
+- Audio: `libasound.so`, `libpulse.so`.
+- Media: FFmpeg `libavcodec/libavformat/libavutil` and GStreamer libraries.
+
+Wineboot may not load every optional module, but a game session cannot be
+considered display/audio-ready until these dependencies are supplied or the
+relevant modules are safely disabled/replaced. The full dependency inventory
+is emitted by the `verify-proton-arm64ec` workflow artifact.
+
+## Confirmed Proton host dependency gaps
+
 The new CI ELF audit scanned 49 AArch64 ELF objects in the pinned Proton WCP.
 The Wine host executable itself requests `/system/bin/linker64` and has only
 `libdl.so` and `libc.so` as direct dependencies. However, optional/runtime
@@ -53,4 +69,4 @@ Keep the product UI as a dedicated Alan Wake launcher. Reuse only the minimum co
 
 ## Current state
 
-None of the X server or Android display integration above is implemented in WakeDroid yet. The current `GameActivity` is still a preflight/status screen. The verified Proton WCP is a separate CI artifact and is not installed or launched by the APK.
+None of the X server or Android display integration above is implemented in WakeDroid yet. The APK now downloads and verifies Proton/FEXCore components, extracts the prefix and runs a Wineboot smoke test through the guarded linker64 launcher. This has compiled in CI but has not yet been tested on a physical Android device. The GameActivity remains a status/smoke-test screen, not a gameplay screen.
