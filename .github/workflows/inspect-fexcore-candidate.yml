@@ -1,0 +1,90 @@
+name: Inspect upstream FEXCore Bionic candidate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-fexcore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Load candidate metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          import json
+          from pathlib import Path
+          m = json.loads(Path("runtime/upstream-fexcore-bionic.json").read_text())
+          print(f"FEX_URL={m['asset']['url']}")
+          print(f"FEX_NAME={m['asset']['name']}")
+          print(f"FEX_VERSION={m['version']}")
+          PY
+
+      - name: Install archive tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zstd python3
+
+      - name: Download and inspect candidate (not a release pin)
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' "$FEX_URL" -o "$RUNNER_TEMP/$FEX_NAME"
+          test "$(stat -c '%s' "$RUNNER_TEMP/$FEX_NAME")" -gt 100000
+          sha256sum "$RUNNER_TEMP/$FEX_NAME" | tee "$RUNNER_TEMP/fexcore-sha256.txt"
+          zstd -t "$RUNNER_TEMP/$FEX_NAME"
+          zstd -dc "$RUNNER_TEMP/$FEX_NAME" | tar -tf - > "$RUNNER_TEMP/fexcore-files.txt"
+          python3 - "$RUNNER_TEMP/fexcore-files.txt" <<'PY'
+          import pathlib, sys
+          for raw in pathlib.Path(sys.argv[1]).read_text().splitlines():
+              name = raw.rstrip("/")
+              p = pathlib.PurePosixPath(name)
+              if not name or p.is_absolute() or ".." in p.parts:
+                  raise SystemExit(f"Unsafe archive path: {raw!r}")
+          print("FEXCore archive paths are safe.")
+          PY
+          mkdir -p "$RUNNER_TEMP/fexcore"
+          zstd -dc "$RUNNER_TEMP/$FEX_NAME" | tar --no-same-owner -xf - -C "$RUNNER_TEMP/fexcore"
+          python3 - "$RUNNER_TEMP/fexcore" "$FEX_VERSION" <<'PY'
+          import json, pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          version = sys.argv[2]
+          profiles = list(root.rglob("profile.json"))
+          if not profiles:
+              raise SystemExit("No profile.json found; component layout is not understood.")
+          parsed = []
+          for path in profiles:
+              obj = json.loads(path.read_text())
+              if not isinstance(obj, dict):
+                  raise SystemExit(f"Invalid profile object: {path}")
+              parsed.append({"path": str(path.relative_to(root)), "profile": obj})
+          files = sorted(str(p.relative_to(root)) for p in root.rglob("*") if p.is_file())
+          report = {
+              "candidate_version": version,
+              "profile_files": parsed,
+              "file_count": len(files),
+              "files": files
+          }
+          pathlib.Path("$RUNNER_TEMP/fexcore-inspection.json").write_text(json.dumps(report, indent=2))
+          print(json.dumps({"candidate_version": version, "profiles": parsed, "file_count": len(files)}, indent=2))
+          PY
+          mkdir -p "$RUNNER_TEMP/fexcore-report"
+          cp "$RUNNER_TEMP/fexcore-sha256.txt" "$RUNNER_TEMP/fexcore-report/"
+          cp "$RUNNER_TEMP/fexcore-files.txt" "$RUNNER_TEMP/fexcore-report/"
+          cp "$RUNNER_TEMP/fexcore-inspection.json" "$RUNNER_TEMP/fexcore-report/"
+
+      - name: Upload inspection report and candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: fexcore-2611-gn-14-inspection-only
+          path: |
+            ${{ runner.temp }}/fexcore-report/
+            ${{ runner.temp }}/FEXCore-2611-gn-14.wcp
+          if-no-files-found: error
+          retention-days: 14
