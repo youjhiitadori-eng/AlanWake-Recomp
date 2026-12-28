@@ -62,7 +62,7 @@ public final class BionicProcessLauncher {
         StringBuilder ldPath = new StringBuilder();
         if (libraryDirectories != null) {
             for (File dir : libraryDirectories) {
-                File lib = requireInside(root, dir, "library directory");
+                File lib = requireLibraryDirectory(root, dir);
                 if (!lib.isDirectory()) throw new IOException("Library directory missing: " + lib);
                 if (ldPath.length() > 0) ldPath.append(File.pathSeparator);
                 ldPath.append(lib.getAbsolutePath());
@@ -80,11 +80,16 @@ public final class BionicProcessLauncher {
                 String key = entry.getKey();
                 if (key == null || !key.matches("[A-Z0-9_]+") ||
                         key.equals("LD_LIBRARY_PATH") || key.equals("LD_PRELOAD") ||
-                        key.equals("PATH") || key.equals("HOME") || key.equals("TMPDIR")) {
+                        key.equals("HOME") || key.equals("TMPDIR")) {
                     throw new IOException("Rejected reserved/invalid runtime environment key: " + key);
                 }
                 if (entry.getValue() == null || entry.getValue().indexOf('\0') >= 0) {
                     throw new IOException("Invalid environment value for " + key);
+                }
+                if (key.equals("PATH") || key.equals("WINELOADER") || key.equals("WINESERVER") ||
+                        key.equals("WINEPREFIX") || key.equals("WINEDLLPATH") ||
+                        key.equals("FONTCONFIG_PATH") || key.equals("ANDROID_SYSVSHM_SERVER")) {
+                    validateRuntimePathValue(root, entry.getValue(), key.equals("PATH"));
                 }
                 env.put(key, entry.getValue());
             }
@@ -98,6 +103,25 @@ public final class BionicProcessLauncher {
 
         Process process = builder.start();
         return new ProcessSession(process);
+    }
+
+    private static File requireLibraryDirectory(File root, File candidate) throws IOException {
+        if (candidate == null) throw new IOException("Missing library directory");
+        File canonical = candidate.getCanonicalFile();
+        File systemLib64 = new File("/system/lib64").getCanonicalFile();
+        if (canonical.equals(systemLib64)) return canonical;
+        return requireInside(root, canonical, "library directory");
+    }
+
+    private static void validateRuntimePathValue(File root, String value, boolean allowSystemBin) throws IOException {
+        String[] parts = value.split(java.util.regex.Pattern.quote(File.pathSeparator), -1);
+        for (String part : parts) {
+            if (part.isEmpty()) continue;
+            File path = new File(part).getCanonicalFile();
+            boolean inside = path.equals(root) || path.getPath().startsWith(root.getPath() + File.separator);
+            boolean systemBin = allowSystemBin && path.equals(new File("/system/bin").getCanonicalFile());
+            if (!inside && !systemBin) throw new IOException("Runtime environment path escapes allowed roots: " + part);
+        }
     }
 
     private static File requireInside(File root, File candidate, String label) throws IOException {
