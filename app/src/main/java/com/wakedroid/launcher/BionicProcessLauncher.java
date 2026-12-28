@@ -1,0 +1,186 @@
+package com.wakedroid.launcher;
+
+import android.content.Context;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Starts an Android/Bionic AArch64 ELF through Android's dynamic linker.
+ *
+ * This is deliberately not wired to Play yet: the pinned Wine component,
+ * FEXCore, library closure and display backend must be validated first.
+ */
+public final class BionicProcessLauncher {
+    private static final String LINKER64 = "/system/bin/linker64";
+    private static final int MAX_LOG_CHARS = 64 * 1024;
+
+    private BionicProcessLauncher() {}
+
+    public static ProcessSession start(
+            Context context,
+            File runtimeRoot,
+            File executable,
+            File workingDirectory,
+            List<File> libraryDirectories,
+            List<String> arguments,
+            Map<String, String> environment) throws IOException {
+
+        File privateRoot = context.getFilesDir().getCanonicalFile();
+        File root = requireInside(privateRoot, runtimeRoot, "runtime root");
+        File binary = requireInside(root, executable, "executable");
+        File cwd = requireInside(privateRoot, workingDirectory, "working directory");
+        if (!binary.isFile() || !binary.canRead()) {
+            throw new IOException("Runtime executable is missing or unreadable: " + binary);
+        }
+        if (!cwd.isDirectory()) throw new IOException("Working directory is missing: " + cwd);
+        verifyAarch64Elf(binary);
+
+        File linker = new File(LINKER64);
+        if (!linker.isFile() || !linker.canExecute()) {
+            throw new IOException("Android linker64 is unavailable on this device");
+        }
+
+        List<String> command = new ArrayList<>();
+        command.add(LINKER64);
+        command.add(binary.getAbsolutePath());
+        if (arguments != null) command.addAll(arguments);
+
+        ProcessBuilder builder = new ProcessBuilder(command);
+        builder.directory(cwd);
+        builder.redirectErrorStream(true);
+
+        StringBuilder ldPath = new StringBuilder();
+        if (libraryDirectories != null) {
+            for (File dir : libraryDirectories) {
+                File lib = requireInside(root, dir, "library directory");
+                if (!lib.isDirectory()) throw new IOException("Library directory missing: " + lib);
+                if (ldPath.length() > 0) ldPath.append(File.pathSeparator);
+                ldPath.append(lib.getAbsolutePath());
+            }
+        }
+        if (ldPath.length() == 0) throw new IOException("At least one verified runtime library directory is required");
+
+        Map<String, String> env = builder.environment();
+        env.remove("LD_PRELOAD");
+        env.put("LD_LIBRARY_PATH", ldPath.toString());
+        env.put("HOME", new File(root, "home").getAbsolutePath());
+        env.put("TMPDIR", new File(root, "tmp").getAbsolutePath());
+        if (environment != null) {
+            for (Map.Entry<String, String> entry : environment.entrySet()) {
+                String key = entry.getKey();
+                if (key == null || !key.matches("[A-Z0-9_]+") ||
+                        key.equals("LD_LIBRARY_PATH") || key.equals("LD_PRELOAD") ||
+                        key.equals("PATH") || key.equals("HOME") || key.equals("TMPDIR")) {
+                    throw new IOException("Rejected reserved/invalid runtime environment key: " + key);
+                }
+                if (entry.getValue() == null || entry.getValue().indexOf('\0') >= 0) {
+                    throw new IOException("Invalid environment value for " + key);
+                }
+                env.put(key, entry.getValue());
+            }
+        }
+
+        File home = new File(root, "home");
+        File tmp = new File(root, "tmp");
+        if ((!home.isDirectory() && !home.mkdirs()) || (!tmp.isDirectory() && !tmp.mkdirs())) {
+            throw new IOException("Cannot create runtime HOME/TMPDIR");
+        }
+
+        Process process = builder.start();
+        return new ProcessSession(process);
+    }
+
+    private static File requireInside(File root, File candidate, String label) throws IOException {
+        if (candidate == null) throw new IOException("Missing " + label);
+        File canonical = candidate.getCanonicalFile();
+        String prefix = root.getPath() + File.separator;
+        if (!canonical.equals(root) && !canonical.getPath().startsWith(prefix)) {
+            throw new IOException(label + " escapes app-private storage");
+        }
+        return canonical;
+    }
+
+    private static void verifyAarch64Elf(File file) throws IOException {
+        byte[] header = new byte[20];
+        try (FileInputStream in = new FileInputStream(file)) {
+            int offset = 0;
+            while (offset < header.length) {
+                int count = in.read(header, offset, header.length - offset);
+                if (count < 0) throw new IOException("Truncated ELF header: " + file.getName());
+                offset += count;
+            }
+        }
+        int machine = (header[18] & 0xff) | ((header[19] & 0xff) << 8);
+        if (header[0] != 0x7f || header[1] != 'E' || header[2] != 'L' ||
+                header[3] != 'F' || header[4] != 2 || header[5] != 1 || machine != 183) {
+            throw new IOException("Expected little-endian AArch64 ELF64 executable: " + file.getName());
+        }
+    }
+
+    public static final class ProcessSession {
+        private final Process process;
+        private final StringBuilder output = new StringBuilder();
+        private final Thread reader;
+
+        private ProcessSession(Process process) {
+            this.process = process;
+            reader = new Thread(() -> drain(process), "WakeDroid-runtime-log");
+            reader.setDaemon(true);
+            reader.start();
+        }
+
+        private void drain(Process child) {
+            try (BufferedReader in = new BufferedReader(
+                    new InputStreamReader(child.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = in.readLine()) != null) {
+                    synchronized (output) {
+                        output.append(line).append('\n');
+                        if (output.length() > MAX_LOG_CHARS) {
+                            output.delete(0, output.length() - MAX_LOG_CHARS);
+                        }
+                    }
+                }
+            } catch (IOException e) {
+                appendLog("Log reader: " + e.getMessage());
+            }
+        }
+
+        private void appendLog(String line) {
+            synchronized (output) {
+                output.append(line).append('\n');
+                if (output.length() > MAX_LOG_CHARS) output.delete(0, output.length() - MAX_LOG_CHARS);
+            }
+        }
+
+        public boolean isAlive() { return process.isAlive(); }
+        public int waitFor() throws InterruptedException { return process.waitFor(); }
+
+        public String getLog() {
+            synchronized (output) { return output.toString(); }
+        }
+
+        public void stop() {
+            process.destroy();
+            try {
+                if (!process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) {
+                    process.destroyForcibly();
+                    process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS);
+                }
+                reader.join(500);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                process.destroyForcibly();
+            }
+        }
+    }
+}
