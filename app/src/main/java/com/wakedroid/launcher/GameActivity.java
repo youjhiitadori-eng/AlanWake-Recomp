@@ -14,7 +14,10 @@ public final class GameActivity extends Activity {
    try{
     Uri u=Uri.parse(getIntent().getStringExtra("game_uri"));
     java.io.File exe=FolderImporter.importGame(this,u);
-    int result=NativeBridge.launch(exe.getAbsolutePath(),new java.io.File(getFilesDir(),"runtime").getAbsolutePath());
+    runOnUiThread(()->status.setText("MEMASANG DAN MEMVERIFIKASI RUNTIME..."));
+    java.io.File runtime=RuntimeInstaller.install(this);
+    runOnUiThread(()->status.setText("MEMULAI RUNTIME..."));
+    int result=NativeBridge.launch(exe.getAbsolutePath(),runtime.getAbsolutePath());
     runOnUiThread(()->status.setText("RUNTIME STATUS "+result+"\n"+NativeBridge.diagnostic()));
    }catch(Exception e){runOnUiThread(()->status.setText("IMPORT ERROR\n"+e));}
   }).start();
