@@ -9,7 +9,7 @@ bool gameExists(const std::string& path) {
     struct stat s{};
     return stat(path.c_str(), &s) == 0 && S_ISREG(s.st_mode);
 }
-enum class RuntimeState { MissingGame, InvalidExecutable, MissingComponent, AdapterUnavailable };
+enum class RuntimeState { MissingGame = -1, InvalidExecutable = -3, MissingComponent = -4, AdapterUnavailable = -5 };
 struct RuntimeReport { RuntimeState state; std::string detail; };
 static bool validWindowsExe(const std::string& path) {
     std::ifstream f(path, std::ios::binary | std::ios::ate);
@@ -45,7 +45,9 @@ static RuntimeReport inspectRuntime(const std::string& game, const std::string& 
     // until an Android-compatible backend is implemented and verified.
     return {RuntimeState::AdapterUnavailable, "Runtime files present, but Android execution adapter is not implemented; Wineboot and game launch are disabled."};
 }
-std::string preflight(const std::string& game, const std::string& runtime) {
-    return inspectRuntime(game, runtime).detail;
+int preflight(const std::string& game, const std::string& runtime, std::string& diagnostic) {
+    auto report = inspectRuntime(game, runtime);
+    diagnostic = report.detail;
+    return static_cast<int>(report.state);
 }
 }
