@@ -46,16 +46,33 @@ public final class WineRuntimeProbe {
 
             if (!session.waitFor(180, TimeUnit.SECONDS)) {
                 session.stop();
-                return new Result(false, -1, "Wineboot timed out after 180 seconds.\n" + session.getLog());
+                String log = session.getLog();
+                stopWineServer(context, runtime, hostLibs, wineLibs, env);
+                return new Result(false, -1, "Wineboot timed out after 180 seconds.\n" + log);
             }
             int exit = session.waitFor();
             String log = session.getLog();
+            stopWineServer(context, runtime, hostLibs, wineLibs, env);
             if (exit != 0) return new Result(false, exit, "Wineboot exited with code " + exit + ".\n" + log);
             return new Result(true, exit, "Wineboot completed successfully.\n" + log);
         } catch (Exception e) {
             if (session != null) session.stop();
             return new Result(false, -1, e.getClass().getSimpleName() + ": " + e.getMessage()
                     + (session == null ? "" : "\n" + session.getLog()));
+        }
+    }
+
+    private static void stopWineServer(Context context, File runtime, File hostLibs,
+                                       File wineLibs, Map<String, String> env) {
+        BionicProcessLauncher.ProcessSession stop = null;
+        try {
+            stop = BionicProcessLauncher.start(
+                    context, runtime, new File(runtime, "proton/bin/wineserver"),
+                    runtime, Arrays.asList(hostLibs, wineLibs, new File("/system/lib64")),
+                    Arrays.asList("-k"), env);
+            if (!stop.waitFor(20, TimeUnit.SECONDS)) stop.stop();
+        } catch (Exception ignored) {
+            if (stop != null) stop.stop();
         }
     }
 
