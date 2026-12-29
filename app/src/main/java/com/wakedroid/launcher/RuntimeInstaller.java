@@ -127,6 +127,11 @@ public final class RuntimeInstaller {
             connection.setRequestProperty("User-Agent", "WakeDroid/1.0 runtime installer");
             connection.connect();
             int status = connection.getResponseCode();
+            // HttpURLConnection may follow redirects. Do not allow a pinned
+            // runtime download to downgrade to clear-text HTTP at the final hop.
+            if (!"https".equalsIgnoreCase(connection.getURL().getProtocol())) {
+                throw new IOException("Runtime download redirected away from HTTPS");
+            }
             if (status < 200 || status >= 300) throw new IOException("Download HTTP " + status);
             long total = connection.getContentLengthLong();
             MessageDigest digest;
