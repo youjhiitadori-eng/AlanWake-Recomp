@@ -10,6 +10,8 @@ import android.os.Looper;
 import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.widget.*;
+import android.graphics.BitmapFactory;
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashSet;
 import java.util.Set;
@@ -27,11 +29,34 @@ public final class LauncherActivity extends Activity {
 
  @Override protected void onCreate(Bundle s){
   super.onCreate(s);setContentView(R.layout.activity_main);
+  loadArtwork();
   folderStatus=findViewById(R.id.folder_status);refreshFolder();
   findViewById(R.id.btn_folder).setOnClickListener(v->chooseFolder());
   findViewById(R.id.btn_play).setOnClickListener(v->launchGame());
   findViewById(R.id.btn_settings).setOnClickListener(v->startActivity(new Intent(this,SettingsActivity.class)));
   findViewById(R.id.btn_logs).setOnClickListener(v->new AlertDialog.Builder(this).setTitle("RUNTIME LOG").setMessage(NativeBridge.diagnostic(this)).setPositiveButton("CLOSE",null).show());
+ }
+
+ private void loadArtwork(){
+  ImageView background=findViewById(R.id.gameplay_background);
+  ImageView logo=findViewById(R.id.alanwake_logo);
+  TextView hint=findViewById(R.id.background_hint);
+  boolean hasBackground=loadAssetImage("alanwake/background_gameplay.jpg",background);
+  if(hint!=null)hint.setVisibility(hasBackground?android.view.View.GONE:android.view.View.VISIBLE);
+  if(!loadAssetImage("alanwake/logo_alanwake.png",logo)){
+   logo.setImageResource(R.drawable.aw_logo_placeholder);
+  }
+ }
+
+ private boolean loadAssetImage(String assetPath,ImageView target){
+  try(InputStream input=getAssets().open(assetPath)){
+   android.graphics.Bitmap bitmap=BitmapFactory.decodeStream(input);
+   if(bitmap==null)return false;
+   target.setImageBitmap(bitmap);
+   return true;
+  }catch(IOException|RuntimeException ignored){
+   return false;
+  }
  }
 
  private void chooseFolder(){
