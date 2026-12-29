@@ -1,10 +1,13 @@
 package com.wakedroid.launcher;
 
 import android.app.Activity;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+
+import java.io.File;
 
 public final class GameActivity extends Activity {
     private TextView status;
@@ -25,41 +28,49 @@ public final class GameActivity extends Activity {
         status.setText("MENYIAPKAN RUNTIME ANDROID...");
         frame.addView(status, new FrameLayout.LayoutParams(-1, -1));
 
+        final String selectedUri = getIntent().getStringExtra("game_uri");
         new Thread(() -> {
             try {
-                java.io.File runtime = RuntimeInstaller.install(this, (stage, percent) ->
-                        runOnUiThread(() -> {
-                            if (!isFinishing() && !isDestroyed())
-                                status.setText(stage + "\n" + percent + "%");
-                        }));
+                if (selectedUri == null || selectedUri.isEmpty())
+                    throw new IllegalStateException("Folder game belum dipilih. Pilih folder yang berisi AlanWake.exe.");
 
-                runOnUiThread(() -> {
-                    if (!isFinishing() && !isDestroyed())
-                        status.setText("RUNTIME TERPASANG. MENJALANKAN UJI WINEBOOT...");
-                });
+                java.io.File runtime = RuntimeInstaller.install(this, (stage, percent) ->
+                        showStatus(stage + "\\n" + percent + "%"));
+
+                showStatus("MENYALIN FOLDER GAME KE PENYIMPANAN APLIKASI...\\nGame dapat berukuran beberapa GB.");
+                File gameExe = FolderImporter.importGame(this, Uri.parse(selectedUri));
+                if (!gameExe.isFile() || !gameExe.canRead())
+                    throw new IllegalStateException("AlanWake.exe hasil import tidak bisa dibaca.");
+
+                showStatus("MENGUJI WINE ARM64EC...");
                 WineRuntimeProbe.Result probe = WineRuntimeProbe.runWineboot(this, runtime);
-                String diagnostic = "RUNTIME BERHASIL DIPASANG\n"
-                        + "Proton 11.0-3 ARM64EC + FEXCore 2611-gn-14\n"
-                        + "Wineboot: " + (probe.success ? "LULUS" : "GAGAL") + "\n"
-                        + probe.diagnostic + "\n"
-                        + "Display lokal: " + surfaceState + "\n"
-                        + "GAMEPLAY BELUM AKTIF. X11/frame bridge, input, audio dan uji WoW64 "
-                        + "32-bit masih perlu diselesaikan. Folder game belum disalin agar tidak "
-                        + "membuang ruang penyimpanan.";
+
+                String launchDiagnostic = NativeBridge.launch(gameExe.getAbsolutePath(),
+                        runtime.getAbsolutePath());
+                String diagnostic = "GAME TERDETEKSI DAN BERHASIL DIIMPORT\\n"
+                        + "Executable: " + gameExe.getAbsolutePath() + "\\n"
+                        + "Wineboot: " + (probe.success ? "LULUS" : "GAGAL") + "\\n"
+                        + probe.diagnostic + "\\n"
+                        + "Native launch preflight: " + launchDiagnostic + "\\n"
+                        + "Display lokal: " + surfaceState + "\\n"
+                        + "GAMEPLAY BELUM AKTIF: native launch adapter, X11/frame bridge, "
+                        + "input, audio dan DirectX/DXVK masih belum tersedia.";
                 NativeBridge.saveDiagnostic(this, diagnostic);
-                runOnUiThread(() -> {
-                    if (!isFinishing() && !isDestroyed()) status.setText(diagnostic);
-                });
+                showStatus(diagnostic);
             } catch (Exception error) {
                 String message = error.getMessage();
-                String diagnostic = "RUNTIME / STARTUP ERROR\n"
+                String diagnostic = "STARTUP / GAME IMPORT ERROR\\n"
                         + (message == null ? error.getClass().getSimpleName() : message)
-                        + "\nDisplay lokal: " + surfaceState;
+                        + "\\nDisplay lokal: " + surfaceState;
                 NativeBridge.saveDiagnostic(this, diagnostic);
-                runOnUiThread(() -> {
-                    if (!isFinishing() && !isDestroyed()) status.setText(diagnostic);
-                });
+                showStatus(diagnostic);
             }
-        }, "wakedroid-runtime-install").start();
+        }, "wakedroid-game-startup").start();
+    }
+
+    private void showStatus(String value) {
+        runOnUiThread(() -> {
+            if (!isFinishing() && !isDestroyed()) status.setText(value);
+        });
     }
 }
