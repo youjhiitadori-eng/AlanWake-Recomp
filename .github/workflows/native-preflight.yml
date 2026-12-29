@@ -23,3 +23,9 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined app/src/main/cpp/tests/frame_packet_test.cpp -o /tmp/wakedroid-frame-test
           /tmp/wakedroid-frame-test
+
+      - name: Compile Android display backend against NDK
+        run: |
+          NDK=$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          test -n "$NDK"
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++" -std=c++17 -Wall -Wextra -Werror -fsyntax-only app/src/main/cpp/display_backend.cpp
