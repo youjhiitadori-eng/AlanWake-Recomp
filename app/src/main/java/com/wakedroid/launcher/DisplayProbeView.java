@@ -8,6 +8,7 @@ import android.view.SurfaceView;
 final class DisplayProbeView extends SurfaceView implements SurfaceHolder.Callback {
     interface Listener { void onState(String state); }
     private final Listener listener;
+    private DisplayFrameBridge bridge;
     private String last = "menunggu Surface Android";
 
     DisplayProbeView(Context context, Listener listener) {
@@ -36,17 +37,20 @@ final class DisplayProbeView extends SurfaceView implements SurfaceHolder.Callba
             report("Surface melebihi batas probe CPU");
             return;
         }
-        int[] pixels = new int[width * height];
+        if (bridge == null) bridge = new DisplayFrameBridge(holder);
+        int sampleWidth = Math.min(width, 640), sampleHeight = Math.min(height, 360);
+        int[] pixels = new int[sampleWidth * sampleHeight];
         int background = 0xff0c1219, grid = 0xff1e5f55;
-        for (int y = 0; y < height; y++)
-            for (int x = 0; x < width; x++)
-                pixels[y * width + x] = (x % 64 == 0 || y % 64 == 0) ? grid : background;
-        boolean posted = new DisplayFrameBridge(holder).present(pixels, width, height);
+        for (int y = 0; y < sampleHeight; y++)
+            for (int x = 0; x < sampleWidth; x++)
+                pixels[y * sampleWidth + x] = (x % 64 == 0 || y % 64 == 0) ? grid : background;
+        boolean posted = bridge.present(pixels, sampleWidth, sampleHeight);
         report(posted ? "frame diagnostik " + width + "x" + height
                 + " (CPU bridge, bukan X11/Wine)" : "gagal posting frame diagnostik");
     }
 
     @Override public void surfaceDestroyed(SurfaceHolder holder) {
+        if (bridge != null) { bridge.release(); bridge = null; }
         report("Surface Android dilepas");
     }
 }
