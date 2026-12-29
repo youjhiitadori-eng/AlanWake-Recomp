@@ -35,7 +35,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m pip install --quiet Pillow
+          if [[ -f app/src/main/assets/alanwake/character_alan.png ]]; then
+            python3 -m pip install --quiet Pillow
+          fi
           python3 tools/generate_user_icon.py
       - uses: actions/setup-java@v4
         with:
