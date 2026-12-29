@@ -17,9 +17,10 @@ final class FrameGeometry {
         return new FrameGeometry((vw-w)/2,(vh-h)/2,w,h);
     }
     int[] map(float x,float y,int fw,int fh) {
+        if (fw <= 0 || fh <= 0 || fw > MAX_DIMENSION || fh > MAX_DIMENSION) return null;
         if (Float.isNaN(x)||Float.isNaN(y)||Float.isInfinite(x)||Float.isInfinite(y)||
-                x<left||y<top||x>=left+width||y>=top+height) return null;
-        return new int[]{Math.min(fw-1,(int)((x-left)*fw/width)),
-                         Math.min(fh-1,(int)((y-top)*fh/height))};
+                x<left||y<top||(double)x>=(long)left+width||(double)y>=(long)top+height) return null;
+        return new int[]{Math.min(fw-1,(int)(((double)x-left)*fw/width)),
+                         Math.min(fh-1,(int)(((double)y-top)*fh/height))};
     }
 }
