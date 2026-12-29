@@ -45,8 +45,9 @@ public final class GameActivity extends Activity {
                 showStatus("MENGUJI WINE ARM64EC...");
                 WineRuntimeProbe.Result probe = WineRuntimeProbe.runWineboot(this, runtime);
 
-                String launchDiagnostic = NativeBridge.launch(gameExe.getAbsolutePath(),
+                int launchResult = NativeBridge.launch(gameExe.getAbsolutePath(),
                         runtime.getAbsolutePath());
+                String launchDiagnostic = "kode " + launchResult;
                 String diagnostic = "GAME TERDETEKSI DAN BERHASIL DIIMPORT\n"
                         + "Executable: " + gameExe.getAbsolutePath() + "\n"
                         + "Wineboot: " + (probe.success ? "LULUS" : "GAGAL") + "\n"
