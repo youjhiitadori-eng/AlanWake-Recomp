@@ -27,7 +27,8 @@ public final class WineRuntimeProbe {
             env.put("WINESERVER", new File(proton, "bin/wineserver").getAbsolutePath());
             env.put("WINEDLLPATH", wineLibs.getAbsolutePath());
             env.put("WINEARCH", "win64");
-            env.put("WINEDEBUG", "-all");
+            // Keep loader and initialization failures visible in device smoke-test logs.
+            env.put("WINEDEBUG", "warn+all,err+all");
             env.put("PATH", new File(proton, "bin").getAbsolutePath() + File.pathSeparator + "/system/bin");
             env.put("REDIRECT_EXEC__PROC_SELF_EXE", new File(proton, "bin/wine").getAbsolutePath());
             env.put("WINE_NO_DUPLICATE_EXPLORER", "1");
