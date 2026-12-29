@@ -31,6 +31,12 @@ jobs:
               echo "Optional artwork absent: $asset (placeholder will be used)"
             fi
           done
+      - name: Generate launcher portrait icon when supplied
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet Pillow
+          python3 tools/generate_user_icon.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
