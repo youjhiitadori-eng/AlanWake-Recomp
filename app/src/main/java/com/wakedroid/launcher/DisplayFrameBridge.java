@@ -22,6 +22,24 @@ final class DisplayFrameBridge {
         this.holder = holder;
     }
 
+    /** Maps a view-local touch to a source pixel, excluding letterbox bars. */
+    static int[] mapTouch(float x, float y, int viewWidth, int viewHeight,
+                          int frameWidth, int frameHeight) {
+        if (viewWidth <= 0 || viewHeight <= 0 || frameWidth <= 0 || frameHeight <= 0)
+            return null;
+        if (frameWidth > MAX_WIDTH || frameHeight > MAX_HEIGHT ||
+                Float.isNaN(x) || Float.isNaN(y) || Float.isInfinite(x) || Float.isInfinite(y))
+            return null;
+        double scale = Math.min((double) viewWidth / frameWidth, (double) viewHeight / frameHeight);
+        int dw = Math.max(1, (int) Math.round(frameWidth * scale));
+        int dh = Math.max(1, (int) Math.round(frameHeight * scale));
+        int left = (viewWidth - dw) / 2, top = (viewHeight - dh) / 2;
+        if (x < left || y < top || x >= left + dw || y >= top + dh) return null;
+        int px = Math.min(frameWidth - 1, (int) ((x - left) * frameWidth / dw));
+        int py = Math.min(frameHeight - 1, (int) ((y - top) * frameHeight / dh));
+        return new int[]{px, py};
+    }
+
     /** Returns false when detached, busy, or the frame cannot be posted. */
     boolean present(int[] argb, int width, int height) {
         if (width < 1 || height < 1 || width > MAX_WIDTH || height > MAX_HEIGHT)
