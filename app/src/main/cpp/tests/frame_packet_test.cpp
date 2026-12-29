@@ -21,4 +21,38 @@ int main() {
     put(b,20,7); assert(!wake::decodeFrame(b.data(),b.size(),out)); put(b,20,8);
     b.push_back(0); assert(!wake::decodeFrame(b.data(),b.size(),out));
     assert(out.width==2 && out.rgba[0]==42);
+    b.pop_back();
+    for(size_t chunk=1;chunk<=b.size();++chunk) {
+        wake::FrameStreamDecoder decoder;
+        unsigned frames=0;
+        auto sink=[&](wake::FramePacket&& frame) {
+            assert(frame.width==2 && frame.rgba[0]==42);
+            ++frames; return true;
+        };
+        for(size_t i=0;i<b.size();) {
+            size_t n=std::min(chunk,b.size()-i);
+            assert(decoder.feed(b.data()+i,n,sink)==wake::FrameStreamResult::ok);
+            i+=n;
+        }
+        assert(frames==1 && !decoder.incomplete());
+        assert(decoder.feed(b.data(),b.size()-1,sink)==wake::FrameStreamResult::ok);
+        assert(decoder.incomplete());
+        decoder.reset();
+        assert(!decoder.incomplete());
+    }
+    wake::FrameStreamDecoder decoder;
+    std::vector<uint8_t> joined=b;
+    joined.insert(joined.end(),b.begin(),b.end());
+    unsigned frames=0;
+    auto sink=[&](wake::FramePacket&& frame) { ++frames; return true; };
+    assert(decoder.feed(joined.data(),joined.size(),sink)==wake::FrameStreamResult::ok);
+    assert(frames==2);
+    b[0]=0;
+    assert(decoder.feed(b.data(),b.size(),sink)==wake::FrameStreamResult::invalid_header);
+    assert(decoder.feed(joined.data(),joined.size(),sink)==wake::FrameStreamResult::invalid_header);
+    decoder.reset();
+    assert(decoder.feed(joined.data(),joined.size(),[&](wake::FramePacket&&) {
+        return false;
+    })==wake::FrameStreamResult::stopped);
+    assert(!decoder.incomplete());
 }
