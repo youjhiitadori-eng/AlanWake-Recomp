@@ -9,6 +9,8 @@ final class DisplayProbeView extends SurfaceView implements SurfaceHolder.Callba
     interface Listener { void onState(String state); }
     private final Listener listener;
     private DisplayFrameBridge bridge;
+    private int[] probePixels;
+    private int probeWidth, probeHeight;
     private String last = "menunggu Surface Android";
 
     DisplayProbeView(Context context, Listener listener) {
@@ -41,7 +43,12 @@ final class DisplayProbeView extends SurfaceView implements SurfaceHolder.Callba
         double sampleScale = Math.min(1.0, Math.min(640.0 / width, 360.0 / height));
         int sampleWidth = Math.max(1, (int) Math.round(width * sampleScale));
         int sampleHeight = Math.max(1, (int) Math.round(height * sampleScale));
-        int[] pixels = new int[sampleWidth * sampleHeight];
+        if (probePixels == null || probeWidth != sampleWidth || probeHeight != sampleHeight) {
+            probePixels = new int[sampleWidth * sampleHeight];
+            probeWidth = sampleWidth;
+            probeHeight = sampleHeight;
+        }
+        int[] pixels = probePixels;
         int background = 0xff0c1219, grid = 0xff1e5f55;
         for (int y = 0; y < sampleHeight; y++)
             for (int x = 0; x < sampleWidth; x++)
@@ -53,6 +60,8 @@ final class DisplayProbeView extends SurfaceView implements SurfaceHolder.Callba
 
     @Override public void surfaceDestroyed(SurfaceHolder holder) {
         if (bridge != null) { bridge.release(); bridge = null; }
+        probePixels = null;
+        probeWidth = probeHeight = 0;
         report("Surface Android dilepas");
     }
 }
