@@ -2,7 +2,6 @@ package com.wakedroid.launcher;
 
 import android.content.Context;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -167,12 +166,15 @@ public final class BionicProcessLauncher {
         }
 
         private void drain(Process child) {
-            try (BufferedReader in = new BufferedReader(
-                    new InputStreamReader(child.getInputStream(), StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = in.readLine()) != null) {
+            // Read bounded chunks: readLine() can allocate an unbounded string when a
+            // noisy child writes without newlines. Keep only the diagnostic tail.
+            try (InputStreamReader in = new InputStreamReader(
+                    child.getInputStream(), StandardCharsets.UTF_8)) {
+                char[] chunk = new char[4096];
+                int count;
+                while ((count = in.read(chunk, 0, chunk.length)) != -1) {
                     synchronized (output) {
-                        output.append(line).append('\n');
+                        output.append(chunk, 0, count);
                         if (output.length() > MAX_LOG_CHARS) {
                             output.delete(0, output.length() - MAX_LOG_CHARS);
                         }
