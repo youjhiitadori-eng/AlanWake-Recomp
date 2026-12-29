@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="#0A0A0A" android:fillViewport="true">
-<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center" android:padding="32dp">
-<ImageView android:layout_width="220dp" android:layout_height="220dp" android:src="@drawable/ic_wake" android:contentDescription="WakeDroid"/>
-<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="WAKE DROID" android:textSize="36sp" android:textColor="#FFD300" android:fontFamily="monospace"/>
-<TextView android:id="@+id/folder_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#AAAAAA" android:padding="20dp"/>
-<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="STATUS: APK saat ini adalah launcher dan pemeriksa file. Runtime Wine/renderer Android belum terintegrasi, jadi Alan Wake belum bisa dimainkan dari build ini." android:textColor="#FFFFFF" android:background="#303030" android:padding="12dp" android:layout_marginBottom="12dp"/><Button android:id="@+id/btn_folder" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="PILIH FOLDER GAME"/>
-<Button android:id="@+id/btn_play" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="MAIN GAME"/>
-<Button android:id="@+id/btn_settings" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="SETTINGS"/>
-<Button android:id="@+id/btn_logs" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="RUNTIME LOG"/>
-</LinearLayout></ScrollView>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/wake_black">
+<ImageView android:id="@+id/gameplay_background" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:contentDescription="Background gameplay Alan Wake"/>
+<View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#66000000"/>
+<View android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/flashlight_vignette"/>
+<ScrollView android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal" android:paddingStart="26dp" android:paddingEnd="26dp" android:paddingTop="28dp" android:paddingBottom="24dp">
+<ImageView android:id="@+id/alanwake_logo" android:layout_width="200dp" android:layout_height="112dp" android:scaleType="fitCenter" android:src="@drawable/aw_logo_placeholder" android:contentDescription="Alan Wake logo"/>
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="WAKEDROID" android:textColor="@color/wake_yellow" android:textSize="30sp" android:fontFamily="monospace" android:letterSpacing="0.16" android:shadowColor="#FFFFC45A" android:shadowRadius="12"/>
+<TextView android:id="@+id/folder_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textColor="#EEEEEE" android:textSize="13sp" android:background="#B8000000" android:padding="14dp" android:layout_marginTop="22dp"/>
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Pilih folder instalasi Alan Wake milikmu. Build ini masih tahap integrasi runtime; tombol MAIN belum menjamin gameplay berjalan." android:textColor="#E8E8E8" android:textSize="13sp" android:background="#B8000000" android:padding="13dp" android:layout_marginBottom="18dp"/>
+<Button android:id="@+id/btn_folder" android:layout_width="match_parent" android:layout_height="54dp" android:text="PILIH FOLDER GAME" android:textColor="@color/wake_yellow" android:textStyle="bold" android:background="@drawable/wake_button"/>
+<Button android:id="@+id/btn_play" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="10dp" android:text="MAIN" android:textColor="@color/wake_yellow" android:textStyle="bold" android:background="@drawable/wake_button"/>
+<Button android:id="@+id/btn_settings" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="10dp" android:text="PENGATURAN" android:textColor="#EEEEEE" android:background="@drawable/wake_button"/>
+<Button android:id="@+id/btn_logs" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="8dp" android:text="RUNTIME LOG" android:textColor="#EEEEEE" android:background="@drawable/wake_button"/>
+</LinearLayout></ScrollView></FrameLayout>
