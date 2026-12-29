@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/wake_black">
 <ImageView android:id="@+id/gameplay_background" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:contentDescription="Background gameplay Alan Wake"/>
+<TextView android:id="@+id/background_hint" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:padding="32dp" android:text="Tambahkan screenshot Alan Wake legal kamu di assets/alanwake/" android:textColor="#FFD36A" android:textSize="14sp" android:fontFamily="monospace" android:background="#17191B"/>
 <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#66000000"/>
 <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/flashlight_vignette"/>
 <ScrollView android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
