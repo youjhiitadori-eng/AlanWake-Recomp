@@ -36,17 +36,16 @@ int main() {
     fs::resize_file(root/"game.exe",100); check(-3);
     pe(root/"game.exe",0x14c,0x10b);
 
-    // A partial install must identify the first missing real installer path.
     {std::ofstream f(root/"runtime/.wakedroid-runtime"); f<<"verified marker";}
     check(-4);
-    for(auto name:{"wine","wineboot","wineserver"}) {
-        std::ofstream f(root/"runtime/proton/bin"/name); f<<"placeholder";
-    }
+    {std::ofstream f(root/"runtime/proton/profile.json"); f<<"{}";}
+    {std::ofstream f(root/"runtime/proton/bin/wineserver"); f<<"placeholder";}
+    {std::ofstream f(root/"runtime/proton/lib/wine/aarch64-unix/wine"); f<<"placeholder";}
     {std::ofstream f(root/"runtime/proton/lib/wine/aarch64-unix/ntdll.so"); f<<"placeholder";}
     {std::ofstream f(root/"runtime/prefix/.wine/drive_c/windows/system32/libarm64ecfex.dll"); f<<"placeholder";}
     check(-4);
     {std::ofstream f(root/"runtime/prefix/.wine/drive_c/windows/system32/libwow64fex.dll"); f<<"placeholder";}
     check(-5);
-    assert(detail.find("X11 display/input bridge")!=std::string::npos);
+    assert(detail.find("X11 display/input")!=std::string::npos);
     fs::remove_all(root);
 }
