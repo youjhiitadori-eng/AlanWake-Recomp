@@ -38,13 +38,13 @@ static RuntimeReport inspectRuntime(const std::string& game, const std::string& 
     if (!gameExists(game)) return {RuntimeState::MissingGame, "Game executable missing: " + game};
     if (!validWindowsExe(game)) return {RuntimeState::InvalidExecutable, "Invalid or unsupported Windows x86/x64 PE executable: " + game};
 
-    // Match RuntimeInstaller's actual on-disk layout. This is only a layout
-    // validation; it does not claim that Wine, FEX, graphics or audio can run.
+    // These paths mirror RuntimeInstaller.verifyInstalledLayout/verifyProton.
+    // A successful check means files exist, not that the runtime can launch games.
     constexpr std::array<const char*, 6> files{
         ".wakedroid-runtime",
-        "proton/bin/wine",
-        "proton/bin/wineboot",
+        "proton/profile.json",
         "proton/bin/wineserver",
+        "proton/lib/wine/aarch64-unix/wine",
         "proton/lib/wine/aarch64-unix/ntdll.so",
         "prefix/.wine/drive_c/windows/system32/libarm64ecfex.dll"
     };
@@ -60,10 +60,8 @@ static RuntimeReport inspectRuntime(const std::string& game, const std::string& 
     if (stat(full.c_str(), &s) != 0 || !S_ISREG(s.st_mode))
         return {RuntimeState::MissingComponent, "Installed WakeDroid runtime component missing: " + full};
 
-    // Deliberately fail closed until the Android display/input execution adapter
-    // and the game's complete dependency chain are implemented and verified.
     return {RuntimeState::AdapterUnavailable,
-            "Installed Proton ARM64EC/FEX layout is present, but the Android game execution adapter, X11 display/input bridge and audio path are not implemented; game launch remains disabled."};
+            "Proton ARM64EC/FEX files are present. Android game execution, X11 display/input and audio adapters are still unavailable; game launch remains disabled."};
 }
 int preflight(const std::string& game, const std::string& runtime, std::string& diagnostic) {
     auto report = inspectRuntime(game, runtime);
