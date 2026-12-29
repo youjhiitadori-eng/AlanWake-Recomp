@@ -53,9 +53,10 @@ final class DisplayProbeView extends SurfaceView implements SurfaceHolder.Callba
         for (int y = 0; y < sampleHeight; y++)
             for (int x = 0; x < sampleWidth; x++)
                 pixels[y * sampleWidth + x] = (x % 64 == 0 || y % 64 == 0) ? grid : background;
-        boolean posted = bridge.present(pixels, sampleWidth, sampleHeight);
+        boolean posted = NativeBridge.probeSurface(holder.getSurface());
+        if (!posted) posted = bridge.present(pixels, sampleWidth, sampleHeight);
         report(posted ? "frame diagnostik " + width + "x" + height
-                + " (CPU bridge, bukan X11/Wine)" : "gagal posting frame diagnostik");
+                + " (diagnostik native/CPU, bukan X11/Wine)" : "gagal posting frame diagnostik");
     }
 
     @Override public void surfaceDestroyed(SurfaceHolder holder) {
