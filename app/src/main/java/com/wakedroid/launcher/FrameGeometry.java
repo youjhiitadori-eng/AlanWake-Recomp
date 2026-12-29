@@ -12,8 +12,8 @@ final class FrameGeometry {
                 fw > MAX_DIMENSION || fh > MAX_DIMENSION)
             throw new IllegalArgumentException("invalid geometry");
         double scale=Math.min((double)vw/fw,(double)vh/fh);
-        int w=Math.max(1,(int)Math.round(fw*scale));
-        int h=Math.max(1,(int)Math.round(fh*scale));
+        int w=Math.min(vw,Math.max(1,(int)Math.round(fw*scale)));
+        int h=Math.min(vh,Math.max(1,(int)Math.round(fh*scale)));
         return new FrameGeometry((vw-w)/2,(vh-h)/2,w,h);
     }
     int[] map(float x,float y,int fw,int fh) {
