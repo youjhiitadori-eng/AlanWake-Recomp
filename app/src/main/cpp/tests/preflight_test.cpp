@@ -16,7 +16,10 @@ static void pe(const fs::path& p, unsigned machine, unsigned magic) {
 }
 int main() {
     auto root=fs::temp_directory_path()/"wakedroid-preflight-test";
-    fs::remove_all(root); fs::create_directories(root/"runtime/bin");
+    fs::remove_all(root);
+    fs::create_directories(root/"runtime/proton/bin");
+    fs::create_directories(root/"runtime/proton/lib/wine/aarch64-unix");
+    fs::create_directories(root/"runtime/prefix/.wine/drive_c/windows/system32");
     std::string detail;
     auto check=[&](int expected){
         int actual=wake::preflight((root/"game.exe").string(),(root/"runtime").string(),detail);
@@ -32,8 +35,18 @@ int main() {
     pe(root/"game.exe",0x14c,0x10b);
     fs::resize_file(root/"game.exe",100); check(-3);
     pe(root/"game.exe",0x14c,0x10b);
-    for(auto name:{"box64","wine","wineserver"}) {std::ofstream f(root/"runtime/bin"/name); f<<"placeholder";}
-    {std::ofstream f(root/"runtime/manifest.sha256"); f<<"placeholder";}
+
+    // A partial install must identify the first missing real installer path.
+    {std::ofstream f(root/"runtime/.wakedroid-runtime"); f<<"verified marker";}
+    check(-4);
+    for(auto name:{"wine","wineboot","wineserver"}) {
+        std::ofstream f(root/"runtime/proton/bin"/name); f<<"placeholder";
+    }
+    {std::ofstream f(root/"runtime/proton/lib/wine/aarch64-unix/ntdll.so"); f<<"placeholder";}
+    {std::ofstream f(root/"runtime/prefix/.wine/drive_c/windows/system32/libarm64ecfex.dll"); f<<"placeholder";}
+    check(-4);
+    {std::ofstream f(root/"runtime/prefix/.wine/drive_c/windows/system32/libwow64fex.dll"); f<<"placeholder";}
     check(-5);
+    assert(detail.find("X11 display/input bridge")!=std::string::npos);
     fs::remove_all(root);
 }
