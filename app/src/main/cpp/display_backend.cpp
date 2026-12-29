@@ -31,7 +31,8 @@ bool DisplayBackend::presentRgba(const uint8_t* pixels, size_t size, int width,
   ANativeWindow_Buffer buffer{};
   if (ANativeWindow_lock(window_, &buffer, nullptr) != 0) return false;
   bool valid = buffer.bits && buffer.format == WINDOW_FORMAT_RGBA_8888 &&
-      buffer.width == width && buffer.height == height && buffer.stride >= width;
+      buffer.width == width && buffer.height == height && buffer.stride >= width &&
+      static_cast<size_t>(buffer.stride) <= std::numeric_limits<size_t>::max() / 4u;
   if (valid) {
     auto* dst = static_cast<uint8_t*>(buffer.bits);
     const size_t stride = static_cast<size_t>(buffer.stride) * 4;
