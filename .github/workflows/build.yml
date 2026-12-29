@@ -19,6 +19,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check optional user artwork
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f app/src/main/assets/alanwake/.nomedia
+          for asset in background_gameplay.jpg logo_alanwake.png character_alan.png; do
+            if [[ -f "app/src/main/assets/alanwake/$asset" ]]; then
+              echo "Optional user artwork present: $asset"
+            else
+              echo "Optional artwork absent: $asset (placeholder will be used)"
+            fi
+          done
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
