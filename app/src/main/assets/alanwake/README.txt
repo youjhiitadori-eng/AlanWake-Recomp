@@ -1,0 +1,1 @@
+WakeDroid user artwork folder. Add background_gameplay.jpg and logo_alanwake.png here. Files are ignored by Git. The launcher uses a built-in placeholder when absent. character_alan.png can be used to prepare local APK launcher icon resources.
