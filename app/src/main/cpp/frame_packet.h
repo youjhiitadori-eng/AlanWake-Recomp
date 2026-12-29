@@ -1,6 +1,9 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <algorithm>
+#include <cstring>
+#include <new>
 #include <utility>
 #include <vector>
 
@@ -40,4 +43,57 @@ inline bool decodeFrame(const uint8_t* p, size_t n, FramePacket& out) {
     out=std::move(next);
     return true;
 }
+// Incremental single-stream decoder. One instance must have one producer.
+// A malformed header poisons the stream; reset only for a new connection.
+enum class FrameStreamResult { ok, invalid_header, no_memory, stopped };
+class FrameStreamDecoder {
+    uint8_t header_[kFrameHeaderBytes]{};
+    size_t headerUsed_ = 0, payloadUsed_ = 0;
+    FrameHeader current_{};
+    FramePacket packet_{};
+    FrameStreamResult state_ = FrameStreamResult::ok;
+public:
+    void reset() {
+        headerUsed_ = payloadUsed_ = 0;
+        current_ = FrameHeader{};
+        packet_ = FramePacket{};
+        state_ = FrameStreamResult::ok;
+    }
+    bool incomplete() const { return headerUsed_ != 0 || payloadUsed_ != 0; }
+    // Sink receives ownership of the completed frame. False stops the stream.
+    // Callers must reset after EOF/error and before accepting another connection.
+    template<class Sink>
+    FrameStreamResult feed(const uint8_t* data, size_t size, Sink&& sink) {
+        if (state_ != FrameStreamResult::ok) return state_;
+        if (!data && size) return state_ = FrameStreamResult::invalid_header;
+        while (size) {
+            if (headerUsed_ < kFrameHeaderBytes) {
+                const size_t count = std::min(size, kFrameHeaderBytes-headerUsed_);
+                std::memcpy(header_+headerUsed_,data,count);
+                headerUsed_ += count; data += count; size -= count;
+                if (headerUsed_ != kFrameHeaderBytes) continue;
+                if (!decodeFrameHeader(header_,headerUsed_,current_))
+                    return state_ = FrameStreamResult::invalid_header;
+                packet_.width = current_.width;
+                packet_.height = current_.height;
+                try {
+                    packet_.rgba.resize(current_.payloadBytes);
+                } catch (const std::bad_alloc&) {
+                    return state_ = FrameStreamResult::no_memory;
+                }
+            }
+            const size_t count = std::min(size, size_t(current_.payloadBytes)-payloadUsed_);
+            std::memcpy(packet_.rgba.data()+payloadUsed_,data,count);
+            payloadUsed_ += count; data += count; size -= count;
+            if (payloadUsed_ == current_.payloadBytes) {
+                headerUsed_ = payloadUsed_ = 0;
+                current_ = FrameHeader{};
+                if (!sink(std::move(packet_)))
+                    return state_ = FrameStreamResult::stopped;
+            }
+        }
+        return state_;
+    }
+};
+
 }
