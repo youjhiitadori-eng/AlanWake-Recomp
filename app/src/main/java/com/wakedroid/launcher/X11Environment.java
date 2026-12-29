@@ -36,6 +36,9 @@ public final class X11Environment {
 
     /** Connects to both endpoints; never starts Wine. */
     public static void requireReady(Endpoints endpoints, int timeoutMs) throws IOException {
+        if (endpoints == null) {
+            throw new IOException("Missing X11/SHM endpoint configuration");
+        }
         if (timeoutMs < 1 || timeoutMs > 10_000) {
             throw new IllegalArgumentException("Timeout must be 1..10000 ms");
         }
