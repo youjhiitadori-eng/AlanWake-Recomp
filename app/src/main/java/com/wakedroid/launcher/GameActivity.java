@@ -35,9 +35,9 @@ public final class GameActivity extends Activity {
                     throw new IllegalStateException("Folder game belum dipilih. Pilih folder yang berisi AlanWake.exe.");
 
                 java.io.File runtime = RuntimeInstaller.install(this, (stage, percent) ->
-                        showStatus(stage + "\\n" + percent + "%"));
+                        showStatus(stage + "\n" + percent + "%"));
 
-                showStatus("MENYALIN FOLDER GAME KE PENYIMPANAN APLIKASI...\\nGame dapat berukuran beberapa GB.");
+                showStatus("MENYALIN FOLDER GAME KE PENYIMPANAN APLIKASI...\nGame dapat berukuran beberapa GB.");
                 File gameExe = FolderImporter.importGame(this, Uri.parse(selectedUri));
                 if (!gameExe.isFile() || !gameExe.canRead())
                     throw new IllegalStateException("AlanWake.exe hasil import tidak bisa dibaca.");
@@ -47,21 +47,21 @@ public final class GameActivity extends Activity {
 
                 String launchDiagnostic = NativeBridge.launch(gameExe.getAbsolutePath(),
                         runtime.getAbsolutePath());
-                String diagnostic = "GAME TERDETEKSI DAN BERHASIL DIIMPORT\\n"
-                        + "Executable: " + gameExe.getAbsolutePath() + "\\n"
-                        + "Wineboot: " + (probe.success ? "LULUS" : "GAGAL") + "\\n"
-                        + probe.diagnostic + "\\n"
-                        + "Native launch preflight: " + launchDiagnostic + "\\n"
-                        + "Display lokal: " + surfaceState + "\\n"
+                String diagnostic = "GAME TERDETEKSI DAN BERHASIL DIIMPORT\n"
+                        + "Executable: " + gameExe.getAbsolutePath() + "\n"
+                        + "Wineboot: " + (probe.success ? "LULUS" : "GAGAL") + "\n"
+                        + probe.diagnostic + "\n"
+                        + "Native launch preflight: " + launchDiagnostic + "\n"
+                        + "Display lokal: " + surfaceState + "\n"
                         + "GAMEPLAY BELUM AKTIF: native launch adapter, X11/frame bridge, "
                         + "input, audio dan DirectX/DXVK masih belum tersedia.";
                 NativeBridge.saveDiagnostic(this, diagnostic);
                 showStatus(diagnostic);
             } catch (Exception error) {
                 String message = error.getMessage();
-                String diagnostic = "STARTUP / GAME IMPORT ERROR\\n"
+                String diagnostic = "STARTUP / GAME IMPORT ERROR\n"
                         + (message == null ? error.getClass().getSimpleName() : message)
-                        + "\\nDisplay lokal: " + surfaceState;
+                        + "\nDisplay lokal: " + surfaceState;
                 NativeBridge.saveDiagnostic(this, diagnostic);
                 showStatus(diagnostic);
             }
