@@ -16,6 +16,7 @@ final class DisplayFrameBridge {
     static final int MAX_HEIGHT = 4096;
     private final SurfaceHolder holder;
     private final AtomicBoolean busy = new AtomicBoolean(false);
+    private final AtomicBoolean releasePending = new AtomicBoolean(false);
     private Bitmap cachedBitmap;
 
     DisplayFrameBridge(SurfaceHolder holder) {
@@ -37,13 +38,17 @@ final class DisplayFrameBridge {
         } catch (IllegalArgumentException invalid) { return null; }
     }
 
-    /** Releases the retained bitmap when no frame is being drawn. */
+    private void recycleCachedBitmap() {
+        if (cachedBitmap != null) { cachedBitmap.recycle(); cachedBitmap = null; }
+    }
+
+    /** Release is deferred when a frame owns the bitmap. */
     boolean release() {
+        releasePending.set(true);
         if (!busy.compareAndSet(false, true)) return false;
-        try {
-            if (cachedBitmap != null) { cachedBitmap.recycle(); cachedBitmap = null; }
-            return true;
-        } finally { busy.set(false); }
+        try { if (releasePending.getAndSet(false)) recycleCachedBitmap(); }
+        finally { busy.set(false); }
+        return true;
     }
 
     /** Returns false when detached, busy, or the frame cannot be posted. */
@@ -61,7 +66,7 @@ final class DisplayFrameBridge {
             if (!holder.getSurface().isValid()) return false;
             if (cachedBitmap == null || cachedBitmap.getWidth() != width || cachedBitmap.getHeight() != height) {
                 Bitmap replacement = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-                if (cachedBitmap != null) cachedBitmap.recycle();
+                recycleCachedBitmap();
                 cachedBitmap = replacement;
             }
             cachedBitmap.setPixels(argb, 0, width, 0, 0, width, height);
@@ -79,7 +84,9 @@ final class DisplayFrameBridge {
                 try { holder.unlockCanvasAndPost(canvas); posted = drawn; }
                 catch (RuntimeException error) { posted = false; }
             }
+            if (releasePending.getAndSet(false)) recycleCachedBitmap();
             busy.set(false);
+            if (releasePending.get()) release();
         }
         return posted;
     }
