@@ -70,3 +70,21 @@ Keep the product UI as a dedicated Alan Wake launcher. Reuse only the minimum co
 ## Current state
 
 None of the X server or Android display integration above is implemented in WakeDroid yet. The APK now downloads and verifies Proton/FEXCore components, extracts the prefix and runs a Wineboot smoke test through the guarded linker64 launcher. This has compiled in CI but has not yet been tested on a physical Android device. The GameActivity remains a status/smoke-test screen, not a gameplay screen.
+
+## MIT-licensed embedded X server candidate (evaluated 2026-12-30)
+
+The project `nwrkbiz/android-xserver` is an MIT-licensed Java X11 server whose server runs inside an Android View and is designed to be embedded in another Android application. Its README describes a working demo with an embedded FLWM window manager. This makes it a licensing-compatible candidate for a WakeDroid proof of concept without adopting GameNative's GPL-3.0 implementation.
+
+Reference: https://github.com/nwrkbiz/android-xserver
+
+This is **not yet approved as the game display backend**. The public project describes itself as a mostly complete/lightweight X11 implementation and does not establish support for the extensions or graphics path required by Wine/DXVK/Alan Wake. In particular, the README does not demonstrate MIT-SHM, XInput2, RandR, GLX, Vulkan presentation, or high-throughput game rendering. Do not connect Wine to it or label it gameplay-ready until those protocol requirements are audited and a small Windows GUI test is shown on-device.
+
+### Next acceptance checks
+
+1. Pin an exact upstream commit and verify the MIT license and all bundled dependency licenses.
+2. Inspect the server's implemented X11 core requests/extensions and determine whether Wine's `winex11` driver can initialize without unsupported extensions.
+3. Build a separate Android library module and embed its View in a disposable WakeDroid test Activity; keep it isolated from the production Play path.
+4. Verify local app-private Unix-domain socket support. The upstream README's network DISPLAY example is not proof of local Unix-socket support.
+5. Add a minimal X11 client test, then a tiny Windows GUI app through the actual Proton/Wine runtime. Capture frames and input round-trips before considering Alan Wake.
+
+Until these checks pass, the current APK remains a launcher/runtime smoke-test build, not a playable game build.
