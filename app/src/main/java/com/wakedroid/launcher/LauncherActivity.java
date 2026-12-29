@@ -9,6 +9,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.DocumentsContract;
 import android.widget.*;
+import java.io.InputStream;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -100,13 +101,42 @@ public final class LauncherActivity extends Activity {
     String mime=cursor.getString(2);
     if(id==null||name==null)continue;
     boolean directory=DocumentsContract.Document.MIME_TYPE_DIR.equals(mime);
-    if(!directory&&name.equalsIgnoreCase("AlanWake.exe"))return true;
+    if(!directory&&name.equalsIgnoreCase("AlanWake.exe")&&isSupportedPe(tree,id))return true;
     if(directory&&scanForExecutable(tree,id,depth+1,visited,scanned))return true;
    }
   }
   return false;
  }
 
+ // Reject a renamed/non-Windows file before declaring the game folder valid.
+ private boolean isSupportedPe(Uri tree,String documentId){
+  Uri document=DocumentsContract.buildDocumentUriUsingTree(tree,documentId);
+  try(InputStream in=getContentResolver().openInputStream(document)){
+   if(in==null)return false;
+   byte[] dos=new byte[64];
+   if(!readFully(in,dos)||dos[0]!='M'||dos[1]!='Z')return false;
+   long offset=((long)dos[60]&255)|(((long)dos[61]&255)<<8)|(((long)dos[62]&255)<<16)|(((long)dos[63]&255)<<24);
+   if(offset<64||offset>16L*1024*1024||!skipFully(in,offset-64))return false;
+   byte[] pe=new byte[26];
+   if(!readFully(in,pe)||pe[0]!='P'||pe[1]!='E'||pe[2]!=0||pe[3]!=0)return false;
+   int machine=(pe[4]&255)|((pe[5]&255)<<8);
+   int sections=(pe[6]&255)|((pe[7]&255)<<8);
+   int optional=(pe[20]&255)|((pe[21]&255)<<8);
+   int magic=(pe[24]&255)|((pe[25]&255)<<8);
+   return sections>0&&sections<=96&&optional>=(machine==0x014c?224:240)
+       &&((machine==0x014c&&magic==0x010b)||(machine==0x8664&&magic==0x020b));
+  }catch(Exception ignored){return false;}
+ }
+
+ private static boolean readFully(InputStream in,byte[] data)throws java.io.IOException{
+  int offset=0;
+  while(offset<data.length){int count=in.read(data,offset,data.length-offset);if(count<0)return false;if(count>0)offset+=count;}
+  return true;
+ }
+ private static boolean skipFully(InputStream in,long amount)throws java.io.IOException{
+  while(amount>0){long skipped=in.skip(amount);if(skipped>0){amount-=skipped;continue;}if(in.read()<0)return false;amount--; }
+  return true;
+ }
  private void launchGame(){
   String u=getPreferences(MODE_PRIVATE).getString("game_uri","");
   if(u.isEmpty()){Toast.makeText(this,"Pilih folder game dulu",Toast.LENGTH_SHORT).show();return;}
