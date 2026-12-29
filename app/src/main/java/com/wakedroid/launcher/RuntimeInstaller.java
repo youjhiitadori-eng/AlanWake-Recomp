@@ -95,6 +95,10 @@ public final class RuntimeInstaller {
             }
 
             WcpExtractor.deleteTree(downloads);
+            // Archives and staging-only FEX files are no longer needed after installation.
+            if (!prefixPack.delete() && prefixPack.exists())
+                throw new IOException("Tidak bisa menghapus arsip prefix sementara.");
+            WcpExtractor.deleteTree(fex);
             File marker = new File(stage, ".wakedroid-runtime");
             try (FileOutputStream out = new FileOutputStream(marker)) {
                 out.write(("proton=" + PROTON_SHA256 + "\nfex=" + FEX_SHA256 + "\n").getBytes("UTF-8"));
