@@ -37,18 +37,33 @@ static bool validWindowsExe(const std::string& path) {
 static RuntimeReport inspectRuntime(const std::string& game, const std::string& runtime) {
     if (!gameExists(game)) return {RuntimeState::MissingGame, "Game executable missing: " + game};
     if (!validWindowsExe(game)) return {RuntimeState::InvalidExecutable, "Invalid or unsupported Windows x86/x64 PE executable: " + game};
-    constexpr std::array<const char*, 4> files{
-        "bin/box64", "bin/wine", "bin/wineserver", "manifest.sha256"
+
+    // Match RuntimeInstaller's actual on-disk layout. This is only a layout
+    // validation; it does not claim that Wine, FEX, graphics or audio can run.
+    constexpr std::array<const char*, 6> files{
+        ".wakedroid-runtime",
+        "proton/bin/wine",
+        "proton/bin/wineboot",
+        "proton/bin/wineserver",
+        "proton/lib/wine/aarch64-unix/ntdll.so",
+        "prefix/.wine/drive_c/windows/system32/libarm64ecfex.dll"
     };
     for (auto p : files) {
         struct stat s{};
         auto full = runtime + "/" + p;
         if (stat(full.c_str(), &s) != 0 || !S_ISREG(s.st_mode))
-            return {RuntimeState::MissingComponent, "Runtime component missing: " + full};
+            return {RuntimeState::MissingComponent, "Installed WakeDroid runtime component missing: " + full};
     }
-    // This is deliberately a fail-closed boundary. No Linux executable is invoked
-    // until an Android-compatible backend is implemented and verified.
-    return {RuntimeState::AdapterUnavailable, "Runtime files present, but Android execution adapter is not implemented; Wineboot and game launch are disabled."};
+    constexpr const char* wow64 = "prefix/.wine/drive_c/windows/system32/libwow64fex.dll";
+    struct stat s{};
+    const std::string full = runtime + "/" + wow64;
+    if (stat(full.c_str(), &s) != 0 || !S_ISREG(s.st_mode))
+        return {RuntimeState::MissingComponent, "Installed WakeDroid runtime component missing: " + full};
+
+    // Deliberately fail closed until the Android display/input execution adapter
+    // and the game's complete dependency chain are implemented and verified.
+    return {RuntimeState::AdapterUnavailable,
+            "Installed Proton ARM64EC/FEX layout is present, but the Android game execution adapter, X11 display/input bridge and audio path are not implemented; game launch remains disabled."};
 }
 int preflight(const std::string& game, const std::string& runtime, std::string& diagnostic) {
     auto report = inspectRuntime(game, runtime);
