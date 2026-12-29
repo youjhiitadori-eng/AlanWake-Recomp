@@ -39,7 +39,6 @@ int main() {
     {std::ofstream f(root/"runtime/.wakedroid-runtime"); f<<"verified marker";}
     check(-4);
     {std::ofstream f(root/"runtime/proton/profile.json"); f<<"{}";}
-    {std::ofstream f(root/"runtime/proton/profile.json"); f<<"{}";}
     {std::ofstream f(root/"runtime/proton/bin/wineserver"); f<<"placeholder";}
     {std::ofstream f(root/"runtime/proton/lib/wine/aarch64-unix/wine"); f<<"placeholder";}
     {std::ofstream f(root/"runtime/proton/lib/wine/aarch64-unix/ntdll.so"); f<<"placeholder";}
