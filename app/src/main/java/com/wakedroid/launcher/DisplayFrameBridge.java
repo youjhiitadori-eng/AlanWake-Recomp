@@ -37,6 +37,15 @@ final class DisplayFrameBridge {
         } catch (IllegalArgumentException invalid) { return null; }
     }
 
+    /** Releases the retained bitmap when no frame is being drawn. */
+    boolean release() {
+        if (!busy.compareAndSet(false, true)) return false;
+        try {
+            if (cachedBitmap != null) { cachedBitmap.recycle(); cachedBitmap = null; }
+            return true;
+        } finally { busy.set(false); }
+    }
+
     /** Returns false when detached, busy, or the frame cannot be posted. */
     boolean present(int[] argb, int width, int height) {
         if (width < 1 || height < 1 || width > MAX_WIDTH || height > MAX_HEIGHT)
