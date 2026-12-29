@@ -4,3 +4,8 @@ local.properties
 **/build/
 .cxx/
 *.iml
+
+# User-supplied Alan Wake artwork (never commit copyrighted media)
+app/src/main/assets/alanwake/*.jpg
+app/src/main/assets/alanwake/*.jpeg
+app/src/main/assets/alanwake/*.png
