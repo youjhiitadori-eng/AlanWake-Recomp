@@ -178,9 +178,13 @@ public final class RuntimeInstaller {
     }
 
     private static void verifyInstalledLayout(File root) throws IOException {
+        // Keep the fast-path completeness check aligned with the components
+        // required by Proton verification and the native preflight adapter.
         requireFile(root, ".wakedroid-runtime");
-        requireFile(root, "proton/lib/wine/aarch64-unix/wine");
+        requireFile(root, "proton/profile.json");
         requireFile(root, "proton/bin/wineserver");
+        requireFile(root, "proton/lib/wine/aarch64-unix/wine");
+        requireFile(root, "proton/lib/wine/aarch64-unix/ntdll.so");
         requireFile(root, "prefix/.wine/drive_c/windows/system32/libarm64ecfex.dll");
         requireFile(root, "prefix/.wine/drive_c/windows/system32/libwow64fex.dll");
         if (!java.nio.file.Files.isSymbolicLink(
