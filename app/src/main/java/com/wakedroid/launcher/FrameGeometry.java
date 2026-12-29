@@ -1,0 +1,25 @@
+package com.wakedroid.launcher;
+
+/** Pure integer letterbox geometry shared by rendering and input. */
+final class FrameGeometry {
+    static final int MAX_DIMENSION = 4096;
+    final int left, top, width, height;
+    private FrameGeometry(int left, int top, int width, int height) {
+        this.left=left; this.top=top; this.width=width; this.height=height;
+    }
+    static FrameGeometry fit(int vw, int vh, int fw, int fh) {
+        if (vw <= 0 || vh <= 0 || fw <= 0 || fh <= 0 ||
+                fw > MAX_DIMENSION || fh > MAX_DIMENSION)
+            throw new IllegalArgumentException("invalid geometry");
+        double scale=Math.min((double)vw/fw,(double)vh/fh);
+        int w=Math.max(1,(int)Math.round(fw*scale));
+        int h=Math.max(1,(int)Math.round(fh*scale));
+        return new FrameGeometry((vw-w)/2,(vh-h)/2,w,h);
+    }
+    int[] map(float x,float y,int fw,int fh) {
+        if (Float.isNaN(x)||Float.isNaN(y)||Float.isInfinite(x)||Float.isInfinite(y)||
+                x<left||y<top||x>=left+width||y>=top+height) return null;
+        return new int[]{Math.min(fw-1,(int)((x-left)*fw/width)),
+                         Math.min(fh-1,(int)((y-top)*fh/height))};
+    }
+}
