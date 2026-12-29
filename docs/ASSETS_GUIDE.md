@@ -10,7 +10,7 @@ Copy these into `app/src/main/assets/alanwake/` before building:
 - `logo_alanwake.png` — logo artwork you are licensed or otherwise authorized to use.
 - `character_alan.png` — portrait you are authorized to use.
 
-The launcher loads the background and logo at runtime. Missing files use a built-in dark flashlight-style placeholder. The APK icon currently uses an original WakeDroid “AW” placeholder. Android launcher icons are compiled resources, so `character_alan.png` must be converted locally into adaptive icon resources before building; the app cannot dynamically replace its installed icon from assets.
+The launcher loads the background and logo at runtime. Missing files use a built-in dark flashlight-style placeholder. The APK icon uses an original WakeDroid “AW” placeholder unless `character_alan.png` is supplied. The build workflow runs `python3 tools/generate_user_icon.py` (after installing Pillow); it center-crops the portrait to a circle, adds a yellow flashlight ring, and switches the adaptive icon foreground. For a local build, run `python3 -m pip install Pillow` and then `python3 tools/generate_user_icon.py` before Gradle. The legacy pre-Android-8 icon remains the AW fallback.
 
 ## Capture and add
 
