@@ -13,6 +13,8 @@ import android.view.SurfaceHolder;
 final class DisplayFrameBridge {
     static final int MAX_WIDTH = 4096;
     static final int MAX_HEIGHT = 4096;
+    // Bound the bitmap allocation even when both dimensions are individually valid.
+    static final long MAX_PIXELS = 8L * 1024 * 1024;
     private final SurfaceHolder holder;
     private Bitmap cachedBitmap;
 
@@ -45,18 +47,20 @@ final class DisplayFrameBridge {
         return true;
     }
 
-    /** Returns false when detached, busy, or the frame cannot be posted. */
+    /** Returns false when detached or the frame cannot be posted. */
     synchronized boolean present(int[] argb, int width, int height) {
         if (width < 1 || height < 1 || width > MAX_WIDTH || height > MAX_HEIGHT)
             throw new IllegalArgumentException("unsupported frame dimensions");
         long pixels = (long) width * height;
+        if (pixels > MAX_PIXELS)
+            throw new IllegalArgumentException("frame exceeds CPU pixel budget");
         if (argb == null || pixels != argb.length)
             throw new IllegalArgumentException("ARGB pixel count mismatch");
         Canvas canvas = null;
         boolean posted = false;
         boolean drawn = false;
         try {
-            if (!holder.getSurface().isValid()) return false;
+            if (holder.getSurface() == null || !holder.getSurface().isValid()) return false;
             if (cachedBitmap == null || cachedBitmap.getWidth() != width || cachedBitmap.getHeight() != height) {
                 Bitmap replacement = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
                 recycleCachedBitmap();
