@@ -18,3 +18,8 @@ jobs:
             -o /tmp/wakedroid-preflight-test
       - name: Run tests
         run: /tmp/wakedroid-preflight-test
+
+      - name: Compile and run RGBA packet regression
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined app/src/main/cpp/tests/frame_packet_test.cpp -o /tmp/wakedroid-frame-test
+          /tmp/wakedroid-frame-test
