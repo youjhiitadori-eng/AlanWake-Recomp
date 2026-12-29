@@ -9,11 +9,15 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.DocumentsContract;
 import android.widget.*;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class LauncherActivity extends Activity {
  private static final int PICK_GAME=1001;
+ private static final int MAX_SCAN_DEPTH=24;
+ private static final int MAX_SCAN_DOCUMENTS=20000;
  private final ExecutorService folderWorker=Executors.newSingleThreadExecutor();
  private final Handler mainHandler=new Handler(Looper.getMainLooper());
  private TextView folderStatus;
@@ -73,16 +77,31 @@ public final class LauncherActivity extends Activity {
 
  private boolean containsAlanWakeExe(Uri tree) throws Exception{
   String rootId=DocumentsContract.getTreeDocumentId(tree);
-  Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,rootId);
-  String[] columns={DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+  return scanForExecutable(tree,rootId,0,new HashSet<>(),new int[]{0});
+ }
+
+ // SAF providers can expose AlanWake.exe below a nested install directory.
+ // Bound depth and total documents, and track IDs to avoid provider cycles.
+ private boolean scanForExecutable(Uri tree,String parentId,int depth,
+                                   Set<String> visited,int[] scanned) throws Exception{
+  if(depth>MAX_SCAN_DEPTH)throw new IllegalStateException("Folder game terlalu dalam untuk dipindai");
+  if(!visited.add(parentId))return false;
+  Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,parentId);
+  String[] columns={DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
                     DocumentsContract.Document.COLUMN_MIME_TYPE};
   try(Cursor cursor=getContentResolver().query(children,columns,null,null,null)){
    if(cursor==null)throw new IllegalStateException("SAF provider returned no cursor");
    while(cursor.moveToNext()){
-    String name=cursor.getString(0);
-    String mime=cursor.getString(1);
-    if(name!=null&&name.equalsIgnoreCase("AlanWake.exe")
-       &&!DocumentsContract.Document.MIME_TYPE_DIR.equals(mime))return true;
+    if(++scanned[0]>MAX_SCAN_DOCUMENTS)
+     throw new IllegalStateException("Folder game terlalu besar untuk dipindai (batas 20.000 item)");
+    String id=cursor.getString(0);
+    String name=cursor.getString(1);
+    String mime=cursor.getString(2);
+    if(id==null||name==null)continue;
+    boolean directory=DocumentsContract.Document.MIME_TYPE_DIR.equals(mime);
+    if(!directory&&name.equalsIgnoreCase("AlanWake.exe"))return true;
+    if(directory&&scanForExecutable(tree,id,depth+1,visited,scanned))return true;
    }
   }
   return false;
