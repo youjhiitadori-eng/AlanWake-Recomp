@@ -28,7 +28,10 @@ public final class LauncherActivity extends Activity {
  private volatile boolean folderValid;
 
  @Override protected void onCreate(Bundle s){
-  super.onCreate(s);setContentView(R.layout.activity_main);
+  super.onCreate(s);
+  getWindow().setFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN,android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
+  getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|android.view.View.SYSTEM_UI_FLAG_FULLSCREEN|android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE|android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+  setContentView(R.layout.activity_main);
   loadArtwork();
   folderStatus=findViewById(R.id.folder_status);refreshFolder();
   findViewById(R.id.btn_folder).setOnClickListener(v->chooseFolder());
@@ -49,11 +52,25 @@ public final class LauncherActivity extends Activity {
  }
 
  private boolean loadAssetImage(String assetPath,ImageView target){
-  try(InputStream input=getAssets().open(assetPath)){
-   android.graphics.Bitmap bitmap=BitmapFactory.decodeStream(input);
-   if(bitmap==null)return false;
-   target.setImageBitmap(bitmap);
-   return true;
+  try{
+   android.util.DisplayMetrics metrics=getResources().getDisplayMetrics();
+   int targetWidth=Math.max(1,metrics.widthPixels);
+   int targetHeight=Math.max(1,metrics.heightPixels);
+   BitmapFactory.Options bounds=new BitmapFactory.Options();
+   bounds.inJustDecodeBounds=true;
+   try(InputStream input=getAssets().open(assetPath)){BitmapFactory.decodeStream(input,null,bounds);}
+   if(bounds.outWidth<=0||bounds.outHeight<=0)return false;
+   BitmapFactory.Options options=new BitmapFactory.Options();
+   options.inSampleSize=1;
+   while(bounds.outWidth/(options.inSampleSize*2)>=targetWidth &&
+         bounds.outHeight/(options.inSampleSize*2)>=targetHeight) options.inSampleSize*=2;
+   options.inPreferredConfig=android.graphics.Bitmap.Config.RGB_565;
+   try(InputStream input=getAssets().open(assetPath)){
+    android.graphics.Bitmap bitmap=BitmapFactory.decodeStream(input,null,options);
+    if(bitmap==null)return false;
+    target.setImageBitmap(bitmap);
+    return true;
+   }
   }catch(IOException|RuntimeException ignored){
    return false;
   }
