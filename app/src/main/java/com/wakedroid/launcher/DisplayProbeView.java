@@ -38,7 +38,9 @@ final class DisplayProbeView extends SurfaceView implements SurfaceHolder.Callba
             return;
         }
         if (bridge == null) bridge = new DisplayFrameBridge(holder);
-        int sampleWidth = Math.min(width, 640), sampleHeight = Math.min(height, 360);
+        double sampleScale = Math.min(1.0, Math.min(640.0 / width, 360.0 / height));
+        int sampleWidth = Math.max(1, (int) Math.round(width * sampleScale));
+        int sampleHeight = Math.max(1, (int) Math.round(height * sampleScale));
         int[] pixels = new int[sampleWidth * sampleHeight];
         int background = 0xff0c1219, grid = 0xff1e5f55;
         for (int y = 0; y < sampleHeight; y++)
