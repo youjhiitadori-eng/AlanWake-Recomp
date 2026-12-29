@@ -50,8 +50,10 @@ public final class BionicProcessLauncher {
 
         List<String> command = new ArrayList<>();
         command.add(LINKER64);
-        // Preserve the requested path so Wine aliases such as bin/wineboot retain argv[0].
-        command.add(executable.getAbsolutePath());
+        // Launch the canonical path that was validated above. Using the caller's
+        // possibly-relative path here could make ProcessBuilder resolve a different
+        // file from its working directory after validation.
+        command.add(binary.getAbsolutePath());
         if (arguments != null) command.addAll(arguments);
 
         ProcessBuilder builder = new ProcessBuilder(command);
