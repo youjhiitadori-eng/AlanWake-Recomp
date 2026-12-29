@@ -35,7 +35,8 @@ final class DisplayProbeView extends SurfaceView implements SurfaceHolder.Callba
             report("Surface belum memiliki ukuran");
             return;
         }
-        if (width > DisplayFrameBridge.MAX_WIDTH || height > DisplayFrameBridge.MAX_HEIGHT) {
+        if (width > DisplayFrameBridge.MAX_WIDTH || height > DisplayFrameBridge.MAX_HEIGHT ||
+                (long) width * height > DisplayFrameBridge.MAX_PIXELS) {
             report("Surface melebihi batas probe CPU");
             return;
         }
@@ -54,9 +55,13 @@ final class DisplayProbeView extends SurfaceView implements SurfaceHolder.Callba
             for (int x = 0; x < sampleWidth; x++)
                 pixels[y * sampleWidth + x] = (x % 64 == 0 || y % 64 == 0) ? grid : background;
         boolean posted = NativeBridge.probeSurface(holder.getSurface());
-        if (!posted) posted = bridge.present(pixels, sampleWidth, sampleHeight);
+        String backend = "native RGBA";
+        if (!posted) {
+            posted = bridge.present(pixels, sampleWidth, sampleHeight);
+            backend = "Java CPU fallback";
+        }
         report(posted ? "frame diagnostik " + width + "x" + height
-                + " (diagnostik native/CPU, bukan X11/Wine)" : "gagal posting frame diagnostik");
+                + " (" + backend + ", bukan X11/Wine)" : "gagal posting frame diagnostik");
     }
 
     @Override public void surfaceDestroyed(SurfaceHolder holder) {
