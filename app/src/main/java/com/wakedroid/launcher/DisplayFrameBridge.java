@@ -5,7 +5,6 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.view.SurfaceHolder;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * CPU reference bridge for app-owned ARGB_8888 frames.
@@ -15,8 +14,6 @@ final class DisplayFrameBridge {
     static final int MAX_WIDTH = 4096;
     static final int MAX_HEIGHT = 4096;
     private final SurfaceHolder holder;
-    private final AtomicBoolean busy = new AtomicBoolean(false);
-    private final AtomicBoolean releasePending = new AtomicBoolean(false);
     private Bitmap cachedBitmap;
 
     DisplayFrameBridge(SurfaceHolder holder) {
@@ -42,23 +39,19 @@ final class DisplayFrameBridge {
         if (cachedBitmap != null) { cachedBitmap.recycle(); cachedBitmap = null; }
     }
 
-    /** Release is deferred when a frame owns the bitmap. */
-    boolean release() {
-        releasePending.set(true);
-        if (!busy.compareAndSet(false, true)) return false;
-        try { if (releasePending.getAndSet(false)) recycleCachedBitmap(); }
-        finally { busy.set(false); }
+    /** Serializes cleanup with rendering; never recycles an in-flight bitmap. */
+    synchronized boolean release() {
+        recycleCachedBitmap();
         return true;
     }
 
     /** Returns false when detached, busy, or the frame cannot be posted. */
-    boolean present(int[] argb, int width, int height) {
+    synchronized boolean present(int[] argb, int width, int height) {
         if (width < 1 || height < 1 || width > MAX_WIDTH || height > MAX_HEIGHT)
             throw new IllegalArgumentException("unsupported frame dimensions");
         long pixels = (long) width * height;
         if (argb == null || pixels != argb.length)
             throw new IllegalArgumentException("ARGB pixel count mismatch");
-        if (!busy.compareAndSet(false, true)) return false;
         Canvas canvas = null;
         boolean posted = false;
         boolean drawn = false;
@@ -84,9 +77,6 @@ final class DisplayFrameBridge {
                 try { holder.unlockCanvasAndPost(canvas); posted = drawn; }
                 catch (RuntimeException error) { posted = false; }
             }
-            if (releasePending.getAndSet(false)) recycleCachedBitmap();
-            busy.set(false);
-            if (releasePending.get()) release();
         }
         return posted;
     }
