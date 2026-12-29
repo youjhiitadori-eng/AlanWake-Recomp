@@ -8,12 +8,14 @@ bool DisplayBackend::attach(ANativeWindow* window, int width, int height) {
     if (window) ANativeWindow_release(window);
     return false;
   }
-  detach();
-  window_ = window;
-  if (ANativeWindow_setBuffersGeometry(window_, width, height, WINDOW_FORMAT_RGBA_8888) != 0) {
-    detach();
+  // The caller transfers one reference, including when reattaching the same window.
+  // Configure first so a failed replacement leaves the old surface usable.
+  if (ANativeWindow_setBuffersGeometry(window, width, height, WINDOW_FORMAT_RGBA_8888) != 0) {
+    ANativeWindow_release(window);
     return false;
   }
+  detach();
+  window_ = window;
   return true;
 }
 bool DisplayBackend::presentRgba(const uint8_t* pixels, size_t size, int width,
