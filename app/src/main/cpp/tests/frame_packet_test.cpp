@@ -44,7 +44,7 @@ int main() {
     std::vector<uint8_t> joined=b;
     joined.insert(joined.end(),b.begin(),b.end());
     unsigned frames=0;
-    auto sink=[&](wake::FramePacket&& frame) { ++frames; return true; };
+    auto sink=[&](wake::FramePacket&& frame) { assert(frame.width==2 && frame.rgba.size()==8); ++frames; return true; };
     assert(decoder.feed(joined.data(),joined.size(),sink)==wake::FrameStreamResult::ok);
     assert(frames==2);
     b[0]=0;
