@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.DocumentsContract;
+import android.provider.OpenableColumns;
 import android.widget.*;
 import java.io.InputStream;
 import java.util.HashSet;
@@ -111,6 +112,10 @@ public final class LauncherActivity extends Activity {
  // Reject a renamed/non-Windows file before declaring the game folder valid.
  private boolean isSupportedPe(Uri tree,String documentId){
   Uri document=DocumentsContract.buildDocumentUriUsingTree(tree,documentId);
+  long fileSize=-1;
+  try(Cursor meta=getContentResolver().query(document,new String[]{OpenableColumns.SIZE},null,null,null)){
+   if(meta!=null&&meta.moveToFirst()&&!meta.isNull(0))fileSize=meta.getLong(0);
+  }catch(Exception ignored){}
   try(InputStream in=getContentResolver().openInputStream(document)){
    if(in==null)return false;
    byte[] dos=new byte[64];
@@ -123,8 +128,12 @@ public final class LauncherActivity extends Activity {
    int sections=(pe[6]&255)|((pe[7]&255)<<8);
    int optional=(pe[20]&255)|((pe[21]&255)<<8);
    int magic=(pe[24]&255)|((pe[25]&255)<<8);
-   return sections>0&&sections<=96&&optional>=(machine==0x014c?224:240)
-       &&((machine==0x014c&&magic==0x010b)||(machine==0x8664&&magic==0x020b));
+   boolean x86=machine==0x014c&&magic==0x010b;
+   boolean x64=machine==0x8664&&magic==0x020b;
+   int minimum=x86?224:(x64?240:Integer.MAX_VALUE);
+   if(sections<1||sections>96||optional<minimum||(!x86&&!x64))return false;
+   long sectionTableEnd=offset+24L+optional+sections*40L;
+   return fileSize<0||sectionTableEnd<=fileSize;
   }catch(Exception ignored){return false;}
  }
 
