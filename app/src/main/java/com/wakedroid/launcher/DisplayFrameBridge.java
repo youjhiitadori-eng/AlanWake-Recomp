@@ -16,6 +16,7 @@ final class DisplayFrameBridge {
     static final int MAX_HEIGHT = 4096;
     private final SurfaceHolder holder;
     private final AtomicBoolean busy = new AtomicBoolean(false);
+    private Bitmap cachedBitmap;
 
     DisplayFrameBridge(SurfaceHolder holder) {
         if (holder == null) throw new IllegalArgumentException("holder");
@@ -44,27 +45,31 @@ final class DisplayFrameBridge {
         if (argb == null || pixels != argb.length)
             throw new IllegalArgumentException("ARGB pixel count mismatch");
         if (!busy.compareAndSet(false, true)) return false;
-        Bitmap bitmap = null;
         Canvas canvas = null;
         boolean posted = false;
+        boolean drawn = false;
         try {
             if (!holder.getSurface().isValid()) return false;
-            bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-            bitmap.setPixels(argb, 0, width, 0, 0, width, height);
+            if (cachedBitmap == null || cachedBitmap.getWidth() != width || cachedBitmap.getHeight() != height) {
+                Bitmap replacement = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+                if (cachedBitmap != null) cachedBitmap.recycle();
+                cachedBitmap = replacement;
+            }
+            cachedBitmap.setPixels(argb, 0, width, 0, 0, width, height);
             canvas = holder.lockCanvas();
             if (canvas == null) return false;
             canvas.drawColor(Color.BLACK);
             int cw = canvas.getWidth(), ch = canvas.getHeight();
             Rect dst = destinationRect(cw, ch, width, height);
-            canvas.drawBitmap(bitmap, null, dst, null);
+            canvas.drawBitmap(cachedBitmap, null, dst, null);
+            drawn = true;
         } catch (RuntimeException error) {
             return false;
         } finally {
             if (canvas != null) {
-                try { holder.unlockCanvasAndPost(canvas); posted = true; }
+                try { holder.unlockCanvasAndPost(canvas); posted = drawn; }
                 catch (RuntimeException error) { posted = false; }
             }
-            if (bitmap != null) bitmap.recycle();
             busy.set(false);
         }
         return posted;
