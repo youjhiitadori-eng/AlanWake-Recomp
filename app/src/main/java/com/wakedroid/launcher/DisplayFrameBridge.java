@@ -23,29 +23,17 @@ final class DisplayFrameBridge {
     }
 
     static Rect destinationRect(int viewWidth, int viewHeight, int frameWidth, int frameHeight) {
-        if (viewWidth <= 0 || viewHeight <= 0 || frameWidth <= 0 || frameHeight <= 0 ||
-                frameWidth > MAX_WIDTH || frameHeight > MAX_HEIGHT)
-            throw new IllegalArgumentException("invalid display geometry");
-        double scale = Math.min((double) viewWidth / frameWidth, (double) viewHeight / frameHeight);
-        int dw = Math.max(1, (int) Math.round(frameWidth * scale));
-        int dh = Math.max(1, (int) Math.round(frameHeight * scale));
-        int left = (viewWidth - dw) / 2, top = (viewHeight - dh) / 2;
-        return new Rect(left, top, left + dw, top + dh);
+        FrameGeometry g = FrameGeometry.fit(viewWidth, viewHeight, frameWidth, frameHeight);
+        return new Rect(g.left, g.top, g.left + g.width, g.top + g.height);
     }
 
     /** Maps a view-local touch to a source pixel, excluding letterbox bars. */
     static int[] mapTouch(float x, float y, int viewWidth, int viewHeight,
                           int frameWidth, int frameHeight) {
-        if (viewWidth <= 0 || viewHeight <= 0 || frameWidth <= 0 || frameHeight <= 0)
-            return null;
-        if (frameWidth > MAX_WIDTH || frameHeight > MAX_HEIGHT ||
-                Float.isNaN(x) || Float.isNaN(y) || Float.isInfinite(x) || Float.isInfinite(y))
-            return null;
-        Rect dst = destinationRect(viewWidth, viewHeight, frameWidth, frameHeight);
-        if (x < dst.left || y < dst.top || x >= dst.right || y >= dst.bottom) return null;
-        int px = Math.min(frameWidth - 1, (int) ((x - dst.left) * frameWidth / dst.width()));
-        int py = Math.min(frameHeight - 1, (int) ((y - dst.top) * frameHeight / dst.height()));
-        return new int[]{px, py};
+        try {
+            return FrameGeometry.fit(viewWidth, viewHeight, frameWidth, frameHeight)
+                    .map(x, y, frameWidth, frameHeight);
+        } catch (IllegalArgumentException invalid) { return null; }
     }
 
     /** Returns false when detached, busy, or the frame cannot be posted. */
