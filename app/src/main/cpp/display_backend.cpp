@@ -20,12 +20,14 @@ bool DisplayBackend::attach(ANativeWindow* window, int width, int height) {
 }
 bool DisplayBackend::presentRgba(const uint8_t* pixels, size_t size, int width,
                                  int height, size_t rowBytes) {
-  if (!window_ || !pixels || width < 1 || height < 1 || width > 4096 || height > 4096)
+  if (!window_ || !pixels || width < 1 || height < 1 || width > 4096 || height > 4096 ||
+      static_cast<size_t>(width) * static_cast<size_t>(height) > 8u * 1024u * 1024u)
     return false;
   const size_t row = static_cast<size_t>(width) * 4;
   if (rowBytes < row || rowBytes > std::numeric_limits<size_t>::max() / static_cast<size_t>(height))
     return false;
-  if (size < rowBytes * static_cast<size_t>(height)) return false;
+  const size_t lastRow = rowBytes * static_cast<size_t>(height - 1);
+  if (lastRow > size || row > size - lastRow) return false;
   ANativeWindow_Buffer buffer{};
   if (ANativeWindow_lock(window_, &buffer, nullptr) != 0) return false;
   bool valid = buffer.bits && buffer.format == WINDOW_FORMAT_RGBA_8888 &&
