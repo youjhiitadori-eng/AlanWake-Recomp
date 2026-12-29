@@ -34,24 +34,26 @@ public final class X11Environment {
         }
     }
 
-    /** Connects to both endpoints with a bounded timeout; never starts Wine. */
+    /** Connects to both endpoints; never starts Wine. */
     public static void requireReady(Endpoints endpoints, int timeoutMs) throws IOException {
         if (timeoutMs < 1 || timeoutMs > 10_000) {
             throw new IllegalArgumentException("Timeout must be 1..10000 ms");
         }
-        requireSocket(endpoints.x11Socket, timeoutMs, "X11");
-        requireSocket(endpoints.shmSocket, timeoutMs, "SysV SHM");
+        requireSocket(endpoints.x11Socket, "X11");
+        requireSocket(endpoints.shmSocket, "SysV SHM");
     }
 
-    private static void requireSocket(File path, int timeoutMs, String label) throws IOException {
-        if (!path.exists() || !path.isFile()) {
+    private static void requireSocket(File path, String label) throws IOException {
+        // A filesystem Unix-domain socket is not a regular file. File.isFile()
+        // returns false for socket nodes on Android/Linux, so checking it here
+        // would reject every real X11/SHM endpoint before attempting connect.
+        if (path == null || !path.exists() || path.isDirectory()) {
             throw new IOException(label + " socket is missing: " + path);
         }
         LocalSocket socket = new LocalSocket();
         try {
             socket.connect(new LocalSocketAddress(path.getAbsolutePath(),
                     LocalSocketAddress.Namespace.FILESYSTEM));
-            socket.setSoTimeout(timeoutMs);
         } catch (IOException e) {
             throw new IOException(label + " endpoint is not accepting connections: " + path, e);
         } finally {
