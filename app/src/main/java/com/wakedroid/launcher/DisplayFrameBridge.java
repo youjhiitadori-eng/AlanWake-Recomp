@@ -22,6 +22,17 @@ final class DisplayFrameBridge {
         this.holder = holder;
     }
 
+    static Rect destinationRect(int viewWidth, int viewHeight, int frameWidth, int frameHeight) {
+        if (viewWidth <= 0 || viewHeight <= 0 || frameWidth <= 0 || frameHeight <= 0 ||
+                frameWidth > MAX_WIDTH || frameHeight > MAX_HEIGHT)
+            throw new IllegalArgumentException("invalid display geometry");
+        double scale = Math.min((double) viewWidth / frameWidth, (double) viewHeight / frameHeight);
+        int dw = Math.max(1, (int) Math.round(frameWidth * scale));
+        int dh = Math.max(1, (int) Math.round(frameHeight * scale));
+        int left = (viewWidth - dw) / 2, top = (viewHeight - dh) / 2;
+        return new Rect(left, top, left + dw, top + dh);
+    }
+
     /** Maps a view-local touch to a source pixel, excluding letterbox bars. */
     static int[] mapTouch(float x, float y, int viewWidth, int viewHeight,
                           int frameWidth, int frameHeight) {
@@ -30,13 +41,10 @@ final class DisplayFrameBridge {
         if (frameWidth > MAX_WIDTH || frameHeight > MAX_HEIGHT ||
                 Float.isNaN(x) || Float.isNaN(y) || Float.isInfinite(x) || Float.isInfinite(y))
             return null;
-        double scale = Math.min((double) viewWidth / frameWidth, (double) viewHeight / frameHeight);
-        int dw = Math.max(1, (int) Math.round(frameWidth * scale));
-        int dh = Math.max(1, (int) Math.round(frameHeight * scale));
-        int left = (viewWidth - dw) / 2, top = (viewHeight - dh) / 2;
-        if (x < left || y < top || x >= left + dw || y >= top + dh) return null;
-        int px = Math.min(frameWidth - 1, (int) ((x - left) * frameWidth / dw));
-        int py = Math.min(frameHeight - 1, (int) ((y - top) * frameHeight / dh));
+        Rect dst = destinationRect(viewWidth, viewHeight, frameWidth, frameHeight);
+        if (x < dst.left || y < dst.top || x >= dst.right || y >= dst.bottom) return null;
+        int px = Math.min(frameWidth - 1, (int) ((x - dst.left) * frameWidth / dst.width()));
+        int py = Math.min(frameHeight - 1, (int) ((y - dst.top) * frameHeight / dst.height()));
         return new int[]{px, py};
     }
 
@@ -59,11 +67,7 @@ final class DisplayFrameBridge {
             if (canvas == null) return false;
             canvas.drawColor(Color.BLACK);
             int cw = canvas.getWidth(), ch = canvas.getHeight();
-            double scale = Math.min((double) cw / width, (double) ch / height);
-            int dw = Math.max(1, (int) Math.round(width * scale));
-            int dh = Math.max(1, (int) Math.round(height * scale));
-            int left = (cw - dw) / 2, top = (ch - dh) / 2;
-            Rect dst = new Rect(left, top, left + dw, top + dh);
+            Rect dst = destinationRect(cw, ch, width, height);
             canvas.drawBitmap(bitmap, null, dst, null);
         } catch (RuntimeException error) {
             return false;
