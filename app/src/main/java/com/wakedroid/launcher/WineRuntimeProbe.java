@@ -58,6 +58,7 @@ public final class WineRuntimeProbe {
             return new Result(true, exit, "Wineboot completed successfully.\n" + log);
         } catch (Exception e) {
             if (session != null) session.stop();
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             return new Result(false, -1, e.getClass().getSimpleName() + ": " + e.getMessage()
                     + (session == null ? "" : "\n" + session.getLog()));
         }
@@ -74,6 +75,7 @@ public final class WineRuntimeProbe {
             if (!stop.waitFor(20, TimeUnit.SECONDS)) stop.stop();
         } catch (Exception ignored) {
             if (stop != null) stop.stop();
+            if (ignored instanceof InterruptedException) Thread.currentThread().interrupt();
         }
     }
 
