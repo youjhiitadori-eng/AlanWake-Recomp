@@ -1,4 +1,5 @@
 #include "display_backend.h"
+#include "frame_renderer.h"
 #include <EGL/egl.h>
 #include <GLES2/gl2.h>
 #include <cstring>
