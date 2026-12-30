@@ -47,13 +47,15 @@ static RuntimeReport inspectRuntime(const std::string& game, const std::string& 
 
     // These paths mirror RuntimeInstaller.verifyInstalledLayout/verifyProton.
     // A successful check means files exist, not that the runtime can launch games.
-    constexpr std::array<const char*, 6> files{
+    constexpr std::array<const char*, 8> files{
         ".wakedroid-runtime",
         "proton/profile.json",
         "proton/bin/wineserver",
         "proton/lib/wine/aarch64-unix/wine",
         "proton/lib/wine/aarch64-unix/ntdll.so",
-        "prefix/.wine/drive_c/windows/system32/libarm64ecfex.dll"
+        "prefix/.wine/drive_c/windows/system32/libarm64ecfex.dll",
+        "prefix/.wine/drive_c/windows/system32/FEXOfflineCompiler32.exe",
+        "prefix/.wine/drive_c/windows/system32/FEXOfflineCompiler64.exe"
     };
     for (auto p : files) {
         struct stat s{};
@@ -80,6 +82,11 @@ static RuntimeReport inspectRuntime(const std::string& game, const std::string& 
     const std::string full = runtime + "/" + wow64;
     if (stat(full.c_str(), &s) != 0 || !S_ISREG(s.st_mode))
         return {RuntimeState::MissingComponent, "Installed WakeDroid runtime component missing: " + full};
+
+    struct stat driveLink{};
+    const std::string drivePath = runtime + "/prefix/.wine/dosdevices/z:";
+    if (lstat(drivePath.c_str(), &driveLink) != 0 || !S_ISLNK(driveLink.st_mode))
+        return {RuntimeState::MissingComponent, "WakeDroid Z: drive mapping is missing: " + drivePath};
 
     return {RuntimeState::AdapterUnavailable,
             std::string("Game PE architecture: ") + gameArchitecture +
