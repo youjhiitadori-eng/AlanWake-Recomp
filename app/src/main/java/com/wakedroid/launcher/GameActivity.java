@@ -45,13 +45,15 @@ public final class GameActivity extends Activity {
                 showStatus("MENGUJI WINE ARM64EC...");
                 WineRuntimeProbe.Result probe = WineRuntimeProbe.runWineboot(this, runtime);
 
+                int preferred = getSharedPreferences("wake_settings", MODE_PRIVATE).getInt("renderer", 0);
+                String rendererReport = RendererCapabilities.inspect(this).report(runtime, preferred);
                 int launchResult = NativeBridge.launch(gameExe.getAbsolutePath(),
                         runtime.getAbsolutePath());
                 String launchDiagnostic = "kode " + launchResult;
                 String diagnostic = "GAME TERDETEKSI DAN BERHASIL DIIMPORT\n"
                         + "Executable: " + gameExe.getAbsolutePath() + "\n"
                         + "Wineboot: " + (probe.success ? "LULUS" : "GAGAL") + "\n"
-                        + probe.diagnostic + "\n"
+                        + probe.diagnostic + "\n" + rendererReport + "\n"
                         + "Native launch preflight: " + launchDiagnostic + "\n"
                         + "Display lokal: " + surfaceState + "\n"
                         + "GAMEPLAY BELUM AKTIF: native launch adapter, X11/frame bridge, "
