@@ -2,6 +2,7 @@
 #include "frame_renderer.h"
 #include <array>
 #include <cerrno>
+#include <new>
 #include <unistd.h>
 
 namespace wake {
@@ -17,7 +18,14 @@ inline StreamEnd readFrameStream(int fd, FrameIngress& ingress) {
             if(errno==EINTR) continue;
             return StreamEnd::io_error;
         }
-        auto result=ingress.feed(buffer.data(),static_cast<size_t>(n));
+        FrameStreamResult result;
+        try {
+            result = ingress.feed(buffer.data(), static_cast<size_t>(n));
+        } catch (const std::bad_alloc&) {
+            return StreamEnd::io_error;
+        } catch (...) {
+            return StreamEnd::invalid;
+        }
         switch(result) {
             case FrameStreamResult::ok: break;
             case FrameStreamResult::stopped: return StreamEnd::stopped;
