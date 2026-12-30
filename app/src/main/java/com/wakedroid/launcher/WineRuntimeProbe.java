@@ -40,21 +40,21 @@ public final class WineRuntimeProbe {
             if (!session.waitFor(30, TimeUnit.SECONDS)) {
                 session.stop();
                 return new Result(false, -1,
-                        "Wine host --version timed out after 30 seconds.\\n" + session.getLog());
+                        "Wine host --version timed out after 30 seconds.\n" + session.getLog());
             }
             int exit = session.waitFor();
             String log = session.getLog();
             if (exit != 0) {
                 return new Result(false, exit,
-                        "Wine host --version exited with code " + exit + ".\\n" + log);
+                        "Wine host --version exited with code " + exit + ".\n" + log);
             }
             return new Result(true, exit,
-                    "Wine AArch64 host binary responded to --version. This is not a game-launch test.\\n" + log);
+                    "Wine AArch64 host binary responded to --version. This is not a game-launch test.\n" + log);
         } catch (Exception e) {
             if (session != null) session.stop();
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             return new Result(false, -1, e.getClass().getSimpleName() + ": " + e.getMessage()
-                    + (session == null ? "" : "\\n" + session.getLog()));
+                    + (session == null ? "" : "\n" + session.getLog()));
         }
     }
 
