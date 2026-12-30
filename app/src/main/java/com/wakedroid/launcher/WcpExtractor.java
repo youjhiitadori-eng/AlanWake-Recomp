@@ -61,6 +61,8 @@ final class WcpExtractor {
                     if (!output.mkdirs() && !output.isDirectory()) throw new IOException("Cannot create " + output);
                 } else if (entry.isSymbolicLink()) {
                     String target = entry.getLinkName();
+                    if (target == null || target.isEmpty() || target.indexOf('\\0') >= 0)
+                        throw new IOException("Invalid WCP symlink target: " + name);
                     Path targetPath = Paths.get(target);
                     if (targetPath.isAbsolute()) continue; // Drop upstream machine-specific absolute drive mappings.
                     Path resolved = output.getParentFile().toPath().resolve(targetPath).normalize();
@@ -69,14 +71,24 @@ final class WcpExtractor {
                 } else if (entry.isLink()) {
                     throw new IOException("Hard links are not supported in WCP: " + name);
                 } else if (entry.isFile()) {
-                    expanded += entry.getSize();
-                    if (expanded > MAX_EXPANDED_BYTES) throw new IOException("WCP expands beyond 2 GiB limit");
+                    long declaredSize = entry.getSize();
+                    if (declaredSize < 0 || declaredSize > MAX_EXPANDED_BYTES - expanded)
+                        throw new IOException("WCP expands beyond 2 GiB limit or has an invalid entry size");
                     File parent = output.getParentFile();
                     if (!parent.mkdirs() && !parent.isDirectory()) throw new IOException("Cannot create " + parent);
+                    long written = 0;
                     try (FileOutputStream out = new FileOutputStream(output)) {
                         int n;
-                        while ((n = tar.read(buffer)) != -1) out.write(buffer, 0, n);
+                        while ((n = tar.read(buffer)) != -1) {
+                            written += n;
+                            if (written > declaredSize || written > MAX_EXPANDED_BYTES - expanded)
+                                throw new IOException("WCP entry exceeded its declared or global size limit: " + name);
+                            out.write(buffer, 0, n);
+                        }
                     }
+                    if (written != declaredSize)
+                        throw new IOException("Truncated WCP entry: " + name);
+                    expanded += written;
                     try { Os.chmod(output.getAbsolutePath(), entry.getMode() & 0777); }
                     catch (Exception ignored) { output.setExecutable((entry.getMode() & 0111) != 0, true); }
                 } else {
