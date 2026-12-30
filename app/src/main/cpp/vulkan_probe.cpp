@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 #include <cstring>
+#include <algorithm>
 
 // Caller owns the window and must destroy the returned surface before its instance.
 static VkResult createWakeAndroidSurface(VkInstance instance, ANativeWindow* window,
@@ -114,7 +115,55 @@ Java_com_wakedroid_launcher_NativeBridge_vulkanSurfaceProbe(JNIEnv* env,jclass,j
       for(uint32_t j=0;j<qn&&j<q.size();++j){
        VkBool32 present=VK_FALSE;
        if(q[j].queueCount&&(q[j].queueFlags&VK_QUEUE_GRAPHICS_BIT)&&support(list[i],j,surface,&present)==VK_SUCCESS&&present){
-        result+="graphics/present queue "+std::to_string(j)+"; extent "+std::to_string(sc.currentExtent.width)+"x"+std::to_string(sc.currentExtent.height)+"; swapchain not created";found=true;break;
+        result+="graphics/present queue "+std::to_string(j)+"; ";
+        auto ext=reinterpret_cast<PFN_vkEnumerateDeviceExtensionProperties>(gpa(instance,"vkEnumerateDeviceExtensionProperties"));
+        auto formats=reinterpret_cast<PFN_vkGetPhysicalDeviceSurfaceFormatsKHR>(gpa(instance,"vkGetPhysicalDeviceSurfaceFormatsKHR"));
+        auto modes=reinterpret_cast<PFN_vkGetPhysicalDeviceSurfacePresentModesKHR>(gpa(instance,"vkGetPhysicalDeviceSurfacePresentModesKHR"));
+        auto cd=reinterpret_cast<PFN_vkCreateDevice>(gpa(instance,"vkCreateDevice"));
+        uint32_t en=0,fn=0,mn=0;bool hasSwap=false;
+        if(ext&&formats&&modes&&cd&&ext(list[i],nullptr,&en,nullptr)==VK_SUCCESS&&en&&en<4096){
+         std::vector<VkExtensionProperties> ep(en);VkResult er=ext(list[i],nullptr,&en,ep.data());
+         if(er==VK_SUCCESS||er==VK_INCOMPLETE)for(uint32_t k=0;k<en&&k<ep.size();++k)hasSwap|=strcmp(ep[k].extensionName,VK_KHR_SWAPCHAIN_EXTENSION_NAME)==0;
+        }
+        if(!hasSwap||formats(list[i],surface,&fn,nullptr)!=VK_SUCCESS||!fn||fn>1024||modes(list[i],surface,&mn,nullptr)!=VK_SUCCESS||!mn||mn>1024)result+="swapchain prerequisites unavailable";
+        else {
+         std::vector<VkSurfaceFormatKHR> fs(fn);std::vector<VkPresentModeKHR> ms(mn);
+         VkResult fr=formats(list[i],surface,&fn,fs.data()),mr=modes(list[i],surface,&mn,ms.data());
+         if((fr!=VK_SUCCESS&&fr!=VK_INCOMPLETE)||(mr!=VK_SUCCESS&&mr!=VK_INCOMPLETE)||!fn||!mn||!(sc.supportedUsageFlags&VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT))result+="surface format/mode/usage unavailable";
+         else {
+          float priority=1.f;VkDeviceQueueCreateInfo qi{};qi.sType=VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;qi.queueFamilyIndex=j;qi.queueCount=1;qi.pQueuePriorities=&priority;
+          const char* de[]={VK_KHR_SWAPCHAIN_EXTENSION_NAME};VkDeviceCreateInfo di{};di.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;di.queueCreateInfoCount=1;di.pQueueCreateInfos=&qi;di.enabledExtensionCount=1;di.ppEnabledExtensionNames=de;
+          VkDevice device=VK_NULL_HANDLE;VkResult dr=cd(list[i],&di,nullptr,&device);
+          if(dr!=VK_SUCCESS)result+="device failed ("+std::to_string(dr)+")";
+          else {
+           auto gdpa=reinterpret_cast<PFN_vkGetDeviceProcAddr>(gpa(instance,"vkGetDeviceProcAddr"));
+           auto dd=gdpa?reinterpret_cast<PFN_vkDestroyDevice>(gdpa(device,"vkDestroyDevice")):nullptr;
+           if(!dd)dd=reinterpret_cast<PFN_vkDestroyDevice>(gpa(instance,"vkDestroyDevice"));
+           auto cswap=gdpa?reinterpret_cast<PFN_vkCreateSwapchainKHR>(gdpa(device,"vkCreateSwapchainKHR")):nullptr;
+           auto dswap=gdpa?reinterpret_cast<PFN_vkDestroySwapchainKHR>(gdpa(device,"vkDestroySwapchainKHR")):nullptr;
+           auto images=gdpa?reinterpret_cast<PFN_vkGetSwapchainImagesKHR>(gdpa(device,"vkGetSwapchainImagesKHR")):nullptr;
+           if(!dd||!cswap||!dswap||!images)result+="device cleanup/swapchain entry points unavailable";
+           else {
+            VkSurfaceFormatKHR fmt=fs[0];if(fn==1&&fmt.format==VK_FORMAT_UNDEFINED)fmt.format=VK_FORMAT_R8G8B8A8_UNORM;
+            for(uint32_t k=0;k<fn&&k<fs.size();++k)if(fs[k].format==VK_FORMAT_R8G8B8A8_UNORM){fmt=fs[k];break;}
+            VkExtent2D extent=sc.currentExtent;
+            if(extent.width==UINT32_MAX){int w=ANativeWindow_getWidth(window),h=ANativeWindow_getHeight(window);extent.width=std::max(sc.minImageExtent.width,std::min(sc.maxImageExtent.width,static_cast<uint32_t>(std::max(1,w))));extent.height=std::max(sc.minImageExtent.height,std::min(sc.maxImageExtent.height,static_cast<uint32_t>(std::max(1,h))));}
+            VkCompositeAlphaFlagBitsKHR alpha=VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+            if(!(sc.supportedCompositeAlpha&alpha)){alpha=static_cast<VkCompositeAlphaFlagBitsKHR>(sc.supportedCompositeAlpha&(~sc.supportedCompositeAlpha+1));}
+            uint32_t count=sc.minImageCount;if(count<UINT32_MAX&&(!sc.maxImageCount||count<sc.maxImageCount))++count;
+            if(!extent.width||!extent.height||!alpha)result+="invalid surface extent/alpha";
+            else {
+             VkSwapchainCreateInfoKHR si{};si.sType=VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;si.surface=surface;si.minImageCount=count;si.imageFormat=fmt.format;si.imageColorSpace=fmt.colorSpace;si.imageExtent=extent;si.imageArrayLayers=1;si.imageUsage=VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;si.imageSharingMode=VK_SHARING_MODE_EXCLUSIVE;si.preTransform=sc.currentTransform;si.compositeAlpha=alpha;si.presentMode=VK_PRESENT_MODE_FIFO_KHR;si.clipped=VK_TRUE;
+             VkSwapchainKHR swap=VK_NULL_HANDLE;VkResult sr=cswap(device,&si,nullptr,&swap);
+             if(sr!=VK_SUCCESS)result+="swapchain failed ("+std::to_string(sr)+")";
+             else {uint32_t ni=0;VkResult ir=images(device,swap,&ni,nullptr);result+=ir==VK_SUCCESS?"swapchain created; images "+std::to_string(ni)+"; extent "+std::to_string(extent.width)+"x"+std::to_string(extent.height)+"; no frame presented":"swapchain image query failed ("+std::to_string(ir)+")";dswap(device,swap,nullptr);}
+            }
+           }
+           if(dd)dd(device,nullptr);
+          }
+         }
+        }
+        found=true;break;
        }
       }
      }
