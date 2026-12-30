@@ -75,8 +75,9 @@ public final class GameActivity extends Activity {
                 if (selectedUri == null || selectedUri.isEmpty())
                     throw new IllegalStateException("Folder game belum dipilih. Pilih folder yang berisi AlanWake.exe.");
 
-                java.io.File runtime = RuntimeInstaller.install(this, (stage, percent) ->
+                java.io.File runtime = RuntimeInstaller.install(getApplicationContext(), (stage, percent) ->
                         showStatus(stage + "\n" + percent + "%"));
+                ensureActivityOpen();
 
                 showStatus("MENYALIN FOLDER GAME KE PENYIMPANAN APLIKASI...\nGame dapat berukuran beberapa GB.");
                 File gameExe = FolderImporter.importGame(getApplicationContext(), Uri.parse(selectedUri));
@@ -89,7 +90,7 @@ public final class GameActivity extends Activity {
                 ensureActivityOpen();
 
                 int preferred = getSharedPreferences("wake_settings", MODE_PRIVATE).getInt("renderer", 0);
-                String rendererReport = RendererCapabilities.inspect(this).report(runtime, preferred);
+                String rendererReport = RendererCapabilities.inspect(getApplicationContext()).report(runtime, preferred);
                 if (android.os.Build.VERSION.SDK_INT >= 24) rendererReport += "\n" + NativeBridge.vulkanProbe();
                 int launchResult = NativeBridge.launch(gameExe.getAbsolutePath(),
                         runtime.getAbsolutePath());
@@ -102,7 +103,7 @@ public final class GameActivity extends Activity {
                         + "Display lokal: " + surfaceState + "\n"
                         + "GAMEPLAY BELUM AKTIF: native launch adapter, X11/game frame producer, "
                         + "input, audio dan DirectX/DXVK masih belum tersedia.";
-                NativeBridge.saveDiagnostic(this, diagnostic);
+                NativeBridge.saveDiagnostic(getApplicationContext(), diagnostic);
                 showStatus(diagnostic);
             } catch (Exception error) {
                 if (activityClosed.get()) return;
