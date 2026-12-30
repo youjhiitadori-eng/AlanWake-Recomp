@@ -135,6 +135,7 @@ Java_com_wakedroid_launcher_NativeBridge_startFrameSurface(JNIEnv* env,jclass,jo
         w=nullptr;
         if(!ok){setDiagnostic("Frame surface attach failed or timed out; runtime ingress not started.");return JNI_FALSE;}
         session=std::move(next);
+        setDiagnostic("Frame surface attached; EGL/GLES initialization is deferred until the first game frame.");
         return JNI_TRUE;
     } catch (...) {if(w) ANativeWindow_release(w);return JNI_FALSE;}
 }
@@ -150,7 +151,11 @@ Java_com_wakedroid_launcher_NativeBridge_submitFrameBytes(JNIEnv* env,jclass,jby
     std::lock_guard<std::mutex> lock(session_mutex);
     if(!session)return JNI_FALSE;
     auto result=session->ingress.feed(copy.data(),copy.size());
-    return result==wake::FrameStreamResult::ok ? JNI_TRUE : JNI_FALSE;
+    if(result!=wake::FrameStreamResult::ok){
+        setDiagnostic("Frame stream rejected or stopped; restart the frame surface before reconnecting.");
+        return JNI_FALSE;
+    }
+    return JNI_TRUE;
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_wakedroid_launcher_NativeBridge_stopFrameSurface(JNIEnv*,jclass) {
