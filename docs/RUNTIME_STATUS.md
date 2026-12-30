@@ -34,3 +34,6 @@ The old source-build experiment against a pinned GameNative/Wine revision failed
 7. Test a user-owned Alan Wake PC installation and record GPU, renderer, resolution, FPS and crash logs.
 
 No game assets belong in this repository. A green launcher CI build or a verified Wine package does not mean gameplay works.
+
+
+Recent hardening: native preflight now rejects an incomplete FEXCore payload (including missing `FEXOfflineCompiler32.exe` or `FEXOfflineCompiler64.exe`) and a missing Wine `dosdevices/z:` symlink. Regression coverage checks each missing-file condition before the adapter-unavailable result.
