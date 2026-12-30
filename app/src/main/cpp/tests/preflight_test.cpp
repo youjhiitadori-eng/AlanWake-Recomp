@@ -52,6 +52,13 @@ int main() {
     {std::ofstream f(root/"runtime/prefix/.wine/drive_c/windows/system32/libarm64ecfex.dll"); f<<"placeholder";}
     check(-4);
     {std::ofstream f(root/"runtime/prefix/.wine/drive_c/windows/system32/libwow64fex.dll"); f<<"placeholder";}
+    // Native preflight must reject the same incomplete FEX payload as Java installer.
+    {std::ofstream f(root/"runtime/prefix/.wine/drive_c/windows/system32/FEXOfflineCompiler32.exe"); f<<"placeholder";}
+    check(-4);
+    {std::ofstream f(root/"runtime/prefix/.wine/drive_c/windows/system32/FEXOfflineCompiler64.exe"); f<<"placeholder";}
+    check(-4);
+    fs::create_directories(root/"runtime/prefix/.wine/dosdevices");
+    fs::create_symlink("Z:/",root/"runtime/prefix/.wine/dosdevices/z:");
     check(-5);
     assert(detail.find("X11 display/input")!=std::string::npos);
     fs::remove_all(root);
