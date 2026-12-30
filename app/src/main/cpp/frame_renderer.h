@@ -5,6 +5,7 @@
 #include <future>
 #include <memory>
 #include <chrono>
+#include <mutex>
 
 namespace wake {
 // Lifecycle methods are called by one owner thread. Window is borrowed at start.
