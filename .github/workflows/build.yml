@@ -71,6 +71,11 @@ jobs:
           set -euo pipefail
           g++ -std=c++17 -Wall -Wextra -Werror app/src/main/cpp/wine_bridge.cpp app/src/main/cpp/tests/preflight_test.cpp -o "$RUNNER_TEMP/wakedroid-preflight-test"
           "$RUNNER_TEMP/wakedroid-preflight-test"
+      - name: Run frame protocol regression tests
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -Wall -Wextra -Werror app/src/main/cpp/tests/frame_packet_test.cpp -o "$RUNNER_TEMP/wakedroid-frame-test"
+          "$RUNNER_TEMP/wakedroid-frame-test"
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
       - name: Verify APK application ID
