@@ -10,10 +10,16 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import java.io.File;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class GameActivity extends Activity {
     private TextView status;
     private volatile String surfaceState = "menunggu Surface Android";
+    private final AtomicBoolean activityClosed = new AtomicBoolean(false);
+    private final ExecutorService startupExecutor = Executors.newSingleThreadExecutor(r ->
+            new Thread(r, "wakedroid-game-startup"));
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -64,7 +70,7 @@ public final class GameActivity extends Activity {
         frame.addView(status, statusParams);
 
         final String selectedUri = getIntent().getStringExtra("game_uri");
-        new Thread(() -> {
+        startupExecutor.execute(() -> {
             try {
                 if (selectedUri == null || selectedUri.isEmpty())
                     throw new IllegalStateException("Folder game belum dipilih. Pilih folder yang berisi AlanWake.exe.");
@@ -73,12 +79,14 @@ public final class GameActivity extends Activity {
                         showStatus(stage + "\n" + percent + "%"));
 
                 showStatus("MENYALIN FOLDER GAME KE PENYIMPANAN APLIKASI...\nGame dapat berukuran beberapa GB.");
-                File gameExe = FolderImporter.importGame(this, Uri.parse(selectedUri));
+                File gameExe = FolderImporter.importGame(getApplicationContext(), Uri.parse(selectedUri));
+                ensureActivityOpen();
                 if (!gameExe.isFile() || !gameExe.canRead())
                     throw new IllegalStateException("AlanWake.exe hasil import tidak bisa dibaca.");
 
                 showStatus("MENGUJI WINE AARCH64 HOST...");
-                WineRuntimeProbe.Result probe = WineRuntimeProbe.runWineHostProbe(this, runtime);
+                WineRuntimeProbe.Result probe = WineRuntimeProbe.runWineHostProbe(getApplicationContext(), runtime);
+                ensureActivityOpen();
 
                 int preferred = getSharedPreferences("wake_settings", MODE_PRIVATE).getInt("renderer", 0);
                 String rendererReport = RendererCapabilities.inspect(this).report(runtime, preferred);
@@ -97,6 +105,7 @@ public final class GameActivity extends Activity {
                 NativeBridge.saveDiagnostic(this, diagnostic);
                 showStatus(diagnostic);
             } catch (Exception error) {
+                if (activityClosed.get()) return;
                 String message = error.getMessage();
                 String diagnostic = "STARTUP / GAME IMPORT ERROR\n"
                         + (message == null ? error.getClass().getSimpleName() : message)
@@ -104,7 +113,20 @@ public final class GameActivity extends Activity {
                 NativeBridge.saveDiagnostic(this, diagnostic);
                 showStatus(diagnostic);
             }
-        }, "wakedroid-game-startup").start();
+        });
+    }
+
+    private void ensureActivityOpen() {
+        if (activityClosed.get() || isFinishing() || isDestroyed())
+            throw new IllegalStateException("Game screen was closed during startup.");
+    }
+
+    @Override protected void onDestroy() {
+        activityClosed.set(true);
+        startupExecutor.shutdownNow();
+        NativeBridge.stopFrameTransport();
+        NativeBridge.stopFrameSurface();
+        super.onDestroy();
     }
 
     private void showStatus(String value) {
