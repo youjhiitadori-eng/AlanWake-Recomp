@@ -77,8 +77,8 @@ public final class GameActivity extends Activity {
                 if (!gameExe.isFile() || !gameExe.canRead())
                     throw new IllegalStateException("AlanWake.exe hasil import tidak bisa dibaca.");
 
-                showStatus("MENGUJI WINE ARM64EC...");
-                WineRuntimeProbe.Result probe = WineRuntimeProbe.runWineboot(this, runtime);
+                showStatus("MENGUJI WINE AARCH64 HOST...");
+                WineRuntimeProbe.Result probe = WineRuntimeProbe.runWineHostProbe(this, runtime);
 
                 int preferred = getSharedPreferences("wake_settings", MODE_PRIVATE).getInt("renderer", 0);
                 String rendererReport = RendererCapabilities.inspect(this).report(runtime, preferred);
@@ -88,7 +88,7 @@ public final class GameActivity extends Activity {
                 String launchDiagnostic = "kode " + launchResult;
                 String diagnostic = "GAME TERDETEKSI DAN BERHASIL DIIMPORT\n"
                         + "Executable: " + gameExe.getAbsolutePath() + "\n"
-                        + "Wineboot: " + (probe.success ? "LULUS" : "GAGAL") + "\n"
+                        + "Wine host --version: " + (probe.success ? "LULUS" : "GAGAL") + "\n"
                         + probe.diagnostic + "\n" + rendererReport + "\n"
                         + "Native launch preflight: " + launchDiagnostic + "\n"
                         + "Display lokal: " + surfaceState + "\n"
