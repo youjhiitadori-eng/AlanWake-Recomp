@@ -255,8 +255,13 @@ public final class RuntimeInstaller {
         requireExecutable(root, "proton/bin/wineserver");
         requireExecutable(root, "proton/lib/wine/aarch64-unix/wine");
         requireFile(root, "proton/lib/wine/aarch64-unix/ntdll.so");
+        // The runtime is not considered installed unless the complete FEX
+        // WoW64 payload copied into the Wine prefix is present. Checking only
+        // the two DLLs allowed a partially copied prefix to pass the fast path.
         requireFile(root, "prefix/.wine/drive_c/windows/system32/libarm64ecfex.dll");
         requireFile(root, "prefix/.wine/drive_c/windows/system32/libwow64fex.dll");
+        requireFile(root, "prefix/.wine/drive_c/windows/system32/FEXOfflineCompiler32.exe");
+        requireFile(root, "prefix/.wine/drive_c/windows/system32/FEXOfflineCompiler64.exe");
         if (!java.nio.file.Files.isSymbolicLink(
                 new File(root, "prefix/.wine/dosdevices/z:").toPath()))
             throw new IOException("WakeDroid Z: drive mapping is missing.");
