@@ -34,11 +34,13 @@ Java_com_wakedroid_launcher_NativeBridge_vulkanProbe(JNIEnv* env,jclass){
  auto devices=reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(gpa(instance,"vkEnumeratePhysicalDevices"));
  auto props=reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(gpa(instance,"vkGetPhysicalDeviceProperties"));
  if(!destroy){dlclose(lib);return env->NewStringUTF("Vulkan probe: destroy function missing; instance cleanup unavailable");}
+ auto queues=reinterpret_cast<PFN_vkGetPhysicalDeviceQueueFamilyProperties>(gpa(instance,"vkGetPhysicalDeviceQueueFamilyProperties"));
  uint32_t count=0;rc=devices?devices(instance,&count,nullptr):VK_ERROR_INITIALIZATION_FAILED;
  if(rc==VK_SUCCESS&&count>0&&count<256&&props){
   std::vector<VkPhysicalDevice> list(count);rc=devices(instance,&count,list.data());
   if((rc==VK_SUCCESS||rc==VK_INCOMPLETE)&&count>0){VkPhysicalDeviceProperties p{};props(list[0],&p);result+="Android loader OK; GPU "+std::string(p.deviceName)+"; API "+std::to_string(VK_VERSION_MAJOR(p.apiVersion))+"."+std::to_string(VK_VERSION_MINOR(p.apiVersion))+"."+std::to_string(VK_VERSION_PATCH(p.apiVersion))+"; presentation not tested";}
   else result+="physical device enumeration failed";
  }else result+="no usable physical device";
+ if(queues&&devices){uint32_t dc=0;if(devices(instance,&dc,nullptr)==VK_SUCCESS&&dc>0&&dc<256){std::vector<VkPhysicalDevice> ds(dc);if(devices(instance,&dc,ds.data())==VK_SUCCESS&&dc){uint32_t qc=0;queues(ds[0],&qc,nullptr);if(qc>0&&qc<1024){std::vector<VkQueueFamilyProperties> q(qc);queues(ds[0],&qc,q.data());bool graphics=false;for(uint32_t i=0;i<qc&&i<q.size();++i)graphics|=q[i].queueCount>0&&(q[i].queueFlags&VK_QUEUE_GRAPHICS_BIT);result+=graphics?"; graphics queue available":"; graphics queue unavailable";}}}}
  destroy(instance,nullptr);dlclose(lib);return env->NewStringUTF(result.c_str());
 }
