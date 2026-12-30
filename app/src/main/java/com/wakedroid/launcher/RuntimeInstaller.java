@@ -40,7 +40,15 @@ public final class RuntimeInstaller {
         File base = context.getFilesDir();
         File runtime = new File(base, "runtime");
         if (isComplete(runtime)) return runtime;
-        if (runtime.exists()) WcpExtractor.deleteTree(runtime);
+
+        // Recover a previous installation if the app was interrupted between
+        // swapping the staged runtime into place and removing its backup.
+        File previous = new File(base, "runtime.previous");
+        if (!runtime.exists() && previous.isDirectory()) {
+            if (!previous.renameTo(runtime)) {
+                throw new IOException("Tidak bisa memulihkan runtime sebelumnya.");
+            }
+        }
 
         StatFs stat = new StatFs(base.getAbsolutePath());
         if (stat.getAvailableBytes() < MIN_FREE_BYTES) {
@@ -107,7 +115,25 @@ public final class RuntimeInstaller {
             }
             verifyInstalledLayout(stage);
             notify(listener, "Runtime Android berhasil dipasang", 100);
-            if (!stage.renameTo(runtime)) throw new IOException("Gagal memindahkan runtime ke lokasi final.");
+
+            // Keep the existing runtime intact until the staged replacement is
+            // fully verified. If the final rename fails, restore the old folder.
+            File backup = new File(base, "runtime.previous");
+            if (backup.exists()) WcpExtractor.deleteTree(backup);
+            boolean movedOldRuntime = false;
+            if (runtime.exists()) {
+                if (!runtime.renameTo(backup)) {
+                    throw new IOException("Tidak bisa mengamankan runtime sebelumnya.");
+                }
+                movedOldRuntime = true;
+            }
+            if (!stage.renameTo(runtime)) {
+                if (movedOldRuntime && !backup.renameTo(runtime)) {
+                    throw new IOException("Gagal memasang runtime baru dan memulihkan runtime sebelumnya.");
+                }
+                throw new IOException("Gagal memindahkan runtime ke lokasi final.");
+            }
+            if (movedOldRuntime) WcpExtractor.deleteTree(backup);
             return runtime;
         } catch (Exception e) {
             try { WcpExtractor.deleteTree(stage); } catch (Exception ignored) {}
