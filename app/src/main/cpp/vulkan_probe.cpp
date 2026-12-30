@@ -1,10 +1,23 @@
 #include <jni.h>
+#include <android/native_window.h>
 #define VK_USE_PLATFORM_ANDROID_KHR 1
 #include <vulkan/vulkan.h>
 #include <dlfcn.h>
 #include <string>
 #include <vector>
 #include <cstring>
+
+// Caller owns the window and must destroy the returned surface before its instance.
+static VkResult createWakeAndroidSurface(VkInstance instance, ANativeWindow* window,
+        PFN_vkCreateAndroidSurfaceKHR createSurface, VkSurfaceKHR* out) {
+ if (!out) return VK_ERROR_INITIALIZATION_FAILED;
+ *out = VK_NULL_HANDLE;
+ if (!instance || !window || !createSurface) return VK_ERROR_INITIALIZATION_FAILED;
+ VkAndroidSurfaceCreateInfoKHR info{};
+ info.sType = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR;
+ info.window = window;
+ return createSurface(instance, &info, nullptr, out);
+}
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_wakedroid_launcher_NativeBridge_vulkanProbe(JNIEnv* env,jclass){
