@@ -17,6 +17,9 @@ public final class SettingsActivity extends Activity {
   bind(R.id.box64,"box64",new String[]{"Performance (tersimpan)","Balanced (tersimpan)","Compatible (tersimpan)"});
   Switch vs=findViewById(R.id.vsync);vs.setChecked(p().getBoolean("vsync",false));
   vs.setOnCheckedChangeListener((b,c)->p().edit().putBoolean("vsync",c).apply());
+  Button vkTest=new Button(this);vkTest.setText("Test Vulkan Surface (diagnostic)");
+  ((android.view.ViewGroup)renderer.getParent()).addView(vkTest,((android.view.ViewGroup)renderer.getParent()).indexOfChild(rendererInfo)+1);
+  vkTest.setOnClickListener(v->startActivity(new Intent(this,VulkanDiagnosticActivity.class)));
   findViewById(R.id.touch_editor).setOnClickListener(v->startActivity(new Intent(this,ControlsEditorActivity.class)));
   findViewById(R.id.reset_prefix).setOnClickListener(v->new AlertDialog.Builder(this).setMessage("Reset prefix belum tersedia karena runtime Android belum terpasang.").setPositiveButton("OK",null).show());
  }
