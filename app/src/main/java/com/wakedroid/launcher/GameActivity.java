@@ -39,10 +39,18 @@ public final class GameActivity extends Activity {
         frame.addView(display, new FrameLayout.LayoutParams(-1, -1));
         status = new TextView(this);
         status.setTextColor(0xffffffff);
-        status.setGravity(Gravity.CENTER);
-        status.setPadding(28, 28, 28, 28);
+        status.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        status.setTextSize(12);
+        status.setMaxLines(5);
+        status.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        status.setPadding(16, 12, 16, 12);
+        status.setBackgroundColor(0x99000000);
         status.setText("MENYIAPKAN RUNTIME ANDROID...");
-        frame.addView(status, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout.LayoutParams statusParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP);
+        frame.addView(status, statusParams);
 
         final String selectedUri = getIntent().getStringExtra("game_uri");
         new Thread(() -> {
