@@ -44,7 +44,15 @@ public final class RuntimeInstaller {
         // Recover a previous installation if the app was interrupted between
         // swapping the staged runtime into place and removing its backup.
         File previous = new File(base, "runtime.previous");
-        if (!runtime.exists() && previous.isDirectory()) {
+        // A crash can happen after the new folder is renamed into place but
+        // before it is fully committed/verified. Prefer a complete backup over
+        // an incomplete runtime folder during the next launch.
+        if (previous.isDirectory() && isComplete(previous) && !isComplete(runtime)) {
+            if (runtime.exists()) WcpExtractor.deleteTree(runtime);
+            if (!previous.renameTo(runtime)) {
+                throw new IOException("Tidak bisa memulihkan runtime sebelumnya.");
+            }
+        } else if (!runtime.exists() && previous.isDirectory()) {
             if (!previous.renameTo(runtime)) {
                 throw new IOException("Tidak bisa memulihkan runtime sebelumnya.");
             }
