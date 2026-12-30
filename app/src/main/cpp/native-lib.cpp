@@ -143,27 +143,43 @@ Java_com_wakedroid_launcher_NativeBridge_startFrameSurface(JNIEnv* env,jclass,jo
 }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_wakedroid_launcher_NativeBridge_submitFrameBytes(JNIEnv* env,jclass,jbyteArray bytes) {
-    if(!bytes)return JNI_FALSE;
-    jsize n=env->GetArrayLength(bytes);
-    if(n<0||n>64*1024)return JNI_FALSE;
-    std::vector<uint8_t> copy;
-    try {copy.resize(static_cast<size_t>(n));}catch(...){return JNI_FALSE;}
-    if(n)env->GetByteArrayRegion(bytes,0,n,reinterpret_cast<jbyte*>(copy.data()));
-    if(env->ExceptionCheck())return JNI_FALSE;
-    std::lock_guard<std::mutex> lock(session_mutex);
-    if(!session)return JNI_FALSE;
-    wake::FrameStreamResult result = wake::FrameStreamResult::invalid_header;
-    try {
-        result = session->ingress.feed(copy.data(), copy.size());
-    } catch (const std::bad_alloc&) {
-        setDiagnostic("Frame stream rejected: insufficient memory while accepting frame data.");
-        return JNI_FALSE;
-    } catch (...) {
-        setDiagnostic("Frame stream rejected: unexpected native error while accepting frame data.");
+    if(!bytes) {
+        setDiagnostic("Frame ingress rejected: Java supplied a null byte array.");
         return JNI_FALSE;
     }
-    if(result!=wake::FrameStreamResult::ok){
-        setDiagnostic("Frame stream rejected or stopped; restart the frame surface before reconnecting.");
+    const jsize n=env->GetArrayLength(bytes);
+    if(env->ExceptionCheck()) return JNI_FALSE;
+    if(n<=0||n>64*1024) {
+        setDiagnostic("Frame ingress rejected: chunk size must be between 1 and 65536 bytes.");
+        return JNI_FALSE;
+    }
+    std::vector<uint8_t> copy;
+    try {
+        copy.resize(static_cast<size_t>(n));
+    } catch (...) {
+        setDiagnostic("Frame ingress rejected: unable to allocate the incoming chunk.");
+        return JNI_FALSE;
+    }
+    env->GetByteArrayRegion(bytes,0,n,reinterpret_cast<jbyte*>(copy.data()));
+    if(env->ExceptionCheck()) return JNI_FALSE;
+
+    std::lock_guard<std::mutex> lock(session_mutex);
+    if(!session) {
+        setDiagnostic("Frame ingress unavailable: attach the game surface before submitting frames.");
+        return JNI_FALSE;
+    }
+    wake::FrameStreamResult result;
+    try {
+        result=session->ingress.feed(copy.data(),copy.size());
+    } catch (const std::bad_alloc&) {
+        setDiagnostic("Frame ingress failed: insufficient memory while decoding a frame.");
+        return JNI_FALSE;
+    } catch (...) {
+        setDiagnostic("Frame ingress failed: unexpected native exception while decoding a frame.");
+        return JNI_FALSE;
+    }
+    if(result!=wake::FrameStreamResult::ok) {
+        setDiagnostic("Frame ingress rejected data: invalid protocol, stopped renderer, or closed surface.");
         return JNI_FALSE;
     }
     return JNI_TRUE;
