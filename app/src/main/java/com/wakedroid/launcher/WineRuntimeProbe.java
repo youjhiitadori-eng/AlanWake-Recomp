@@ -45,17 +45,17 @@ public final class WineRuntimeProbe {
 
             if (!session.waitFor(180, TimeUnit.SECONDS)) {
                 session.stop();
-                return new Result(false, -1, "Wineboot timed out after 180 seconds.\\n" + session.getLog());
+                return new Result(false, -1, "Wineboot timed out after 180 seconds.\n" + session.getLog());
             }
             int exit = session.waitFor();
             String log = session.getLog();
-            if (exit != 0) return new Result(false, exit, "Wineboot exited with code " + exit + ".\\n" + log);
-            return new Result(true, exit, "Wineboot completed successfully.\\n" + log);
+            if (exit != 0) return new Result(false, exit, "Wineboot exited with code " + exit + ".\n" + log);
+            return new Result(true, exit, "Wineboot completed successfully.\n" + log);
         } catch (Exception e) {
             if (session != null) session.stop();
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             return new Result(false, -1, e.getClass().getSimpleName() + ": " + e.getMessage()
-                    + (session == null ? "" : "\\n" + session.getLog()));
+                    + (session == null ? "" : "\n" + session.getLog()));
         } finally {
             // wineboot may leave wineserver running on success, failure, or timeout.
             boolean interrupted = Thread.interrupted();
