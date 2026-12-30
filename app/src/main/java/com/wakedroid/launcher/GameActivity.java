@@ -24,10 +24,13 @@ public final class GameActivity extends Activity {
         SurfaceView display = new SurfaceView(this);
         display.getHolder().addCallback(new SurfaceHolder.Callback() {
             @Override public void surfaceCreated(SurfaceHolder holder) {
-                boolean ok=NativeBridge.startFrameSurface(holder.getSurface());
+                surfaceState="menunggu ukuran surface";
+            }
+            @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height) {
+                NativeBridge.stopFrameSurface();
+                boolean ok=width>0 && height>0 && NativeBridge.startFrameSurface(holder.getSurface());
                 surfaceState=ok ? "renderer thread aktif (menunggu frame)" : "renderer gagal dimulai";
             }
-            @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height) { }
             @Override public void surfaceDestroyed(SurfaceHolder holder) {
                 NativeBridge.stopFrameSurface();
                 surfaceState="surface dilepas";
