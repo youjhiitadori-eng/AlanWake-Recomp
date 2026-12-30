@@ -59,6 +59,11 @@ public final class LauncherActivity extends Activity {
    @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture surface){stopBackgroundVideo();return true;}
    @Override public void onSurfaceTextureUpdated(SurfaceTexture surface){}
   });
+  if(video.isAvailable()){
+   String saved=getPreferences(MODE_PRIVATE).getString("background_uri","");
+   String type=getPreferences(MODE_PRIVATE).getString("background_type","image");
+   if("video".equals(type)&&!saved.isEmpty())startBackgroundVideo(Uri.parse(saved),video.getSurfaceTexture());
+  }
   findViewById(R.id.btn_controls).setOnClickListener(v->startActivity(new Intent(this,ControlsEditorActivity.class)));
   findViewById(R.id.btn_logs).setOnClickListener(v->new AlertDialog.Builder(this).setTitle("RUNTIME LOG").setMessage(NativeBridge.diagnostic(this)).setPositiveButton("CLOSE",null).show());
   // Prepare the runtime on the first app launch; game-folder selection stays independent.
@@ -70,7 +75,15 @@ public final class LauncherActivity extends Activity {
   ImageView logo=findViewById(R.id.alanwake_logo);
   TextView hint=findViewById(R.id.background_hint);
   String savedBackground=getPreferences(MODE_PRIVATE).getString("background_uri","");
-  boolean hasBackground=!savedBackground.isEmpty() && loadBackgroundUri(Uri.parse(savedBackground),background);
+  String savedType=getPreferences(MODE_PRIVATE).getString("background_type","image");
+  boolean hasBackground=false;
+  if(!savedBackground.isEmpty() && "image".equals(savedType))
+   hasBackground=loadBackgroundUri(Uri.parse(savedBackground),background);
+  if("video".equals(savedType) && !savedBackground.isEmpty()){
+   background.setVisibility(android.view.View.INVISIBLE);
+   findViewById(R.id.gameplay_video).setVisibility(android.view.View.VISIBLE);
+   hasBackground=true;
+  }
   if(!hasBackground)hasBackground=loadAssetImage("alanwake/background_gameplay.jpg",background);
   if(hint!=null)hint.setVisibility(hasBackground?android.view.View.GONE:android.view.View.VISIBLE);
   if(!loadAssetImage("alanwake/logo_alanwake.png",logo)){
@@ -111,6 +124,22 @@ public final class LauncherActivity extends Activity {
     else if(which==1)chooseBackground("video");
     else resetBackground();
    }).show();
+ }
+
+ private String guessMediaMime(Uri uri){
+  String name=null;
+  try(Cursor cursor=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
+   if(cursor!=null&&cursor.moveToFirst())name=cursor.getString(0);
+  }catch(Exception ignored){}
+  if(name==null)return null;
+  String lower=name.toLowerCase(java.util.Locale.ROOT);
+  if(lower.endsWith(".mp4")||lower.endsWith(".m4v"))return "video/mp4";
+  if(lower.endsWith(".webm"))return "video/webm";
+  if(lower.endsWith(".mkv"))return "video/x-matroska";
+  if(lower.endsWith(".jpg")||lower.endsWith(".jpeg"))return "image/jpeg";
+  if(lower.endsWith(".png"))return "image/png";
+  if(lower.endsWith(".webp"))return "image/webp";
+  return null;
  }
 
  private void chooseBackground(String type){
@@ -199,6 +228,7 @@ public final class LauncherActivity extends Activity {
    try{getContentResolver().takePersistableUriPermission(selected,Intent.FLAG_GRANT_READ_URI_PERMISSION);}
    catch(SecurityException e){Toast.makeText(this,"Tidak bisa menyimpan izin media: "+e.getMessage(),Toast.LENGTH_LONG).show();return;}
    String mime=getContentResolver().getType(selected);
+   if(mime==null)mime=guessMediaMime(selected);
    if(mime!=null&&mime.startsWith("video/")){
     stopBackgroundVideo();
     getPreferences(MODE_PRIVATE).edit().putString("background_uri",selected.toString()).putString("background_type","video").apply();
@@ -332,6 +362,18 @@ public final class LauncherActivity extends Activity {
    return;
   }
   Intent i=new Intent(this,GameActivity.class);i.putExtra("game_uri",u);startActivity(i);
+ }
+
+ @Override protected void onPause(){
+  if(backgroundPlayer!=null && backgroundPlayer.isPlaying())backgroundPlayer.pause();
+  super.onPause();
+ }
+
+ @Override protected void onResume(){
+  super.onResume();
+  if(backgroundPlayer!=null){
+   try{backgroundPlayer.start();}catch(IllegalStateException ignored){}
+  }
  }
 
  @Override protected void onDestroy(){
