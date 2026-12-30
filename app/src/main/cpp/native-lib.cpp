@@ -152,7 +152,6 @@ Java_com_wakedroid_launcher_NativeBridge_submitFrameBytes(JNIEnv* env,jclass,jby
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_wakedroid_launcher_NativeBridge_stopFrameSurface(JNIEnv*,jclass) {
-    std::unique_ptr<Session> old;
-    {std::lock_guard<std::mutex> lock(session_mutex);old=std::move(session);}
-    if(old)old->renderer.stop();
+    std::lock_guard<std::mutex> lock(session_mutex);
+    if(session){session->renderer.stop();session.reset();}
 }
