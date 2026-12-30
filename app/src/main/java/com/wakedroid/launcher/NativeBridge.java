@@ -4,6 +4,7 @@ public final class NativeBridge {
  static {System.loadLibrary("wakedroid");}
  public static native String diagnostic();
  public static native String vulkanProbe();
+ public static native String vulkanSurfaceProbe(android.view.Surface surface);
  public static native boolean startFrameSurface(android.view.Surface surface);
  public static native boolean submitFrameBytes(byte[] bytes);
  public static native void stopFrameSurface();
