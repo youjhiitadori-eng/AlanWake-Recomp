@@ -64,11 +64,13 @@ Java_com_wakedroid_launcher_NativeBridge_launch(
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_wakedroid_launcher_NativeBridge_sendInput(JNIEnv*, jclass, jstring, jboolean) {
+    setDiagnostic("Input unavailable: no verified Wine input transport is connected.");
     return JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_wakedroid_launcher_NativeBridge_sendMouse(JNIEnv*, jclass, jfloat, jfloat) {
+    setDiagnostic("Mouse input unavailable: no verified Wine input transport is connected.");
     return JNI_FALSE;
 }
 
