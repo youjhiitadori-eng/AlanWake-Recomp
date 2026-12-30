@@ -4,6 +4,9 @@ public final class NativeBridge {
  static {System.loadLibrary("wakedroid");}
  public static native String diagnostic();
  public static native String vulkanProbe();
+ public static native boolean startFrameSurface(android.view.Surface surface);
+ public static native boolean submitFrameBytes(byte[] bytes);
+ public static native void stopFrameSurface();
  public static native boolean probeSurface(android.view.Surface surface);
  public static native int launch(String gamePath,String runtimePath);
  public static native boolean sendInput(String key,boolean down);
