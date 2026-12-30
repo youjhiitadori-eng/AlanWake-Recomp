@@ -93,7 +93,7 @@ public final class BionicProcessLauncher {
                 if (key.equals("PATH") || key.equals("WINELOADER") || key.equals("WINESERVER") ||
                         key.equals("WINEPREFIX") || key.equals("WINEDLLPATH") ||
                         key.equals("FONTCONFIG_PATH") || key.equals("ANDROID_SYSVSHM_SERVER") ||
-                        key.equals("WAKE_X11_SOCKET")) {
+                        key.equals("WAKE_X11_SOCKET") || key.equals("REDIRECT_EXEC__PROC_SELF_EXE")) {
                     validateRuntimePathValue(root, entry.getValue(), key.equals("PATH"));
                 }
                 env.put(key, entry.getValue());
