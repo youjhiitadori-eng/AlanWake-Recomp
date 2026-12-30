@@ -3,6 +3,7 @@
 #include <EGL/egl.h>
 #include <GLES2/gl2.h>
 #include <cstring>
+#include <algorithm>
 #include <limits>
 #include <vector>
 namespace wake {
@@ -40,7 +41,7 @@ bool DisplayBackend::presentRgba(const uint8_t* pixels,size_t size,int width,int
  if(ok&&rowBytes!=row){try{packed.resize(row*size_t(height));for(int y=0;y<height;++y)std::memcpy(packed.data()+size_t(y)*row,pixels+size_t(y)*rowBytes,row);src=packed.data();}catch(...){ok=false;}}
  if(ok){EGLint sw=0,sh=0;ok=eglQuerySurface(d,s,EGL_WIDTH,&sw)&&eglQuerySurface(d,s,EGL_HEIGHT,&sh)&&sw>0&&sh>0;
  if(ok){const GLfloat verts[]={-1,-1,0,1, 1,-1,1,1, -1,1,0,0, 1,1,1,0};
- glViewport(0,0,sw,sh);glUseProgram(program);if(!tex){glGenTextures(1,&tex);cache.tex=tex;}glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,tex);
+ glViewport(0,0,sw,sh);glDisable(GL_SCISSOR_TEST);glClearColor(0.f,0.f,0.f,1.f);glClear(GL_COLOR_BUFFER_BIT);const float scale=std::min(float(sw)/width,float(sh)/height);const int vw=std::max(1,int(width*scale));const int vh=std::max(1,int(height*scale));glViewport((sw-vw)/2,(sh-vh)/2,vw,vh);glUseProgram(program);if(!tex){glGenTextures(1,&tex);cache.tex=tex;}glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,tex);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);glPixelStorei(GL_UNPACK_ALIGNMENT,1);
  if(cache.tw!=width||cache.th!=height){glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,nullptr);cache.tw=width;cache.th=height;} glTexSubImage2D(GL_TEXTURE_2D,0,0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,src);
  glUniform1i(glGetUniformLocation(program,"image"),0);glEnableVertexAttribArray(0);glEnableVertexAttribArray(1);glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,4*sizeof(GLfloat),verts);glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,4*sizeof(GLfloat),verts+2);glDrawArrays(GL_TRIANGLE_STRIP,0,4);
