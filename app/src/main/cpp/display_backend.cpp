@@ -47,7 +47,7 @@ bool DisplayBackend::presentRgba(const uint8_t* pixels,size_t size,int width,int
  if(cache.tw!=width||cache.th!=height){GLint maxTexture=0;glGetIntegerv(GL_MAX_TEXTURE_SIZE,&maxTexture);if(maxTexture<=0||width>maxTexture||height>maxTexture)return false;glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,nullptr);if(glGetError()!=GL_NO_ERROR){cache.reset();return false;}cache.tw=width;cache.th=height;} glTexSubImage2D(GL_TEXTURE_2D,0,0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,src);
  glUniform1i(glGetUniformLocation(program,"image"),0);glEnableVertexAttribArray(0);glEnableVertexAttribArray(1);glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,4*sizeof(GLfloat),verts);glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,4*sizeof(GLfloat),verts+2);glDrawArrays(GL_TRIANGLE_STRIP,0,4);
  ok=tex&&glGetError()==GL_NO_ERROR&&eglSwapBuffers(d,s);}}
- if(!ok){const EGLint error=eglGetError();if(error==EGL_CONTEXT_LOST||error==EGL_BAD_SURFACE||error==EGL_BAD_NATIVE_WINDOW)cache.reset();}return ok;
+ if(!ok){const EGLint error=eglGetError();if(error==EGL_CONTEXT_LOST||error==EGL_BAD_SURFACE||error==EGL_BAD_NATIVE_WINDOW||error==EGL_BAD_DISPLAY||error==EGL_NOT_INITIALIZED||error==EGL_BAD_CONTEXT)cache.reset();}return ok;
 }
 void DisplayBackend::detach(){if(cache.w==window_)cache.reset();if(window_){ANativeWindow_release(window_);window_=nullptr;}}
 }
