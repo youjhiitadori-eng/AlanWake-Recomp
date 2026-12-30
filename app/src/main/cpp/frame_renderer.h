@@ -29,21 +29,35 @@ public:
             worker_ = std::thread([this, window, width, height, ready] {
                 DisplayBackend backend;
                 // attach consumes the acquired reference even on failure.
-                if (!backend.attach(window, width, height)) {
-                    ready->set_value(false);
+                bool attached = false;
+                try {
+                    attached = backend.attach(window, width, height);
+                } catch (...) {
+                    attached = false;
+                }
+                try {
+                    ready->set_value(attached);
+                } catch (...) {
+                    // The owner may already have abandoned the startup handshake.
+                }
+                if (!attached) {
                     mailbox_.close();
                     return;
                 }
-                ready->set_value(true);
-                FramePacket frame{};
-                while (mailbox_.take(frame)) {
-                    if (!backend.presentFrame(frame)) {
-                        mailbox_.close();
-                        break;
+                try {
+                    FramePacket frame{};
+                    while (mailbox_.take(frame)) {
+                        if (!backend.presentFrame(frame)) {
+                            mailbox_.close();
+                            break;
+                        }
                     }
+                } catch (...) {
+                    // Never let a rendering/queue exception terminate the process.
+                    mailbox_.close();
                 }
                 // EGL cache and native window are released on this same thread.
-                backend.detach();
+                try { backend.detach(); } catch (...) {}
             });
         } catch (...) {
             ANativeWindow_release(window);
