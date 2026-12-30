@@ -61,7 +61,7 @@ final class WcpExtractor {
                     if (!output.mkdirs() && !output.isDirectory()) throw new IOException("Cannot create " + output);
                 } else if (entry.isSymbolicLink()) {
                     String target = entry.getLinkName();
-                    if (target == null || target.isEmpty() || target.indexOf('\\0') >= 0)
+                    if (target == null || target.isEmpty() || target.indexOf('\0') >= 0)
                         throw new IOException("Invalid WCP symlink target: " + name);
                     Path targetPath = Paths.get(target);
                     if (targetPath.isAbsolute()) continue; // Drop upstream machine-specific absolute drive mappings.
