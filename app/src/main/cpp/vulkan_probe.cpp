@@ -30,6 +30,9 @@ Java_com_wakedroid_launcher_NativeBridge_vulkanProbe(JNIEnv* env,jclass){
  VkInstanceCreateInfo ci{};ci.sType=VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;ci.pApplicationInfo=&app;ci.enabledExtensionCount=2;ci.ppEnabledExtensionNames=names;
  VkInstance instance=VK_NULL_HANDLE;rc=create(&ci,nullptr,&instance);
  if(rc!=VK_SUCCESS){result+="instance creation failed ("+std::to_string(rc)+")";dlclose(lib);return env->NewStringUTF(result.c_str());}
+ auto createAndroidSurface=reinterpret_cast<PFN_vkCreateAndroidSurfaceKHR>(gpa(instance,"vkCreateAndroidSurfaceKHR"));
+ auto destroySurface=reinterpret_cast<PFN_vkDestroySurfaceKHR>(gpa(instance,"vkDestroySurfaceKHR"));
+ result+=(createAndroidSurface&&destroySurface)?"; Android surface creation entry points available":"; Android surface creation entry points incomplete";
  auto surfaceSupport=reinterpret_cast<PFN_vkGetPhysicalDeviceSurfaceSupportKHR>(gpa(instance,"vkGetPhysicalDeviceSurfaceSupportKHR"));
  auto surfaceCaps=reinterpret_cast<PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR>(gpa(instance,"vkGetPhysicalDeviceSurfaceCapabilitiesKHR"));
  auto surfaceFormats=reinterpret_cast<PFN_vkGetPhysicalDeviceSurfaceFormatsKHR>(gpa(instance,"vkGetPhysicalDeviceSurfaceFormatsKHR"));
