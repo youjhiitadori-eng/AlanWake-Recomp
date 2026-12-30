@@ -9,7 +9,7 @@
   android:layout_height="match_parent" android:gravity="center" android:padding="32dp"
   android:text="WAKE IN THE DARK\nTambahkan artwork Alan Wake milikmu ke assets/alanwake/"
   android:textColor="#FFD36A" android:textSize="14sp" android:fontFamily="monospace"
-  android:gravity="center" android:background="#17191B"/>
+  android:background="#17191B"/>
  <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#78000000"/>
  <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/flashlight_vignette"/>
  <ScrollView android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
