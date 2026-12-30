@@ -1,75 +1,114 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
  android:layout_width="match_parent" android:layout_height="match_parent"
- android:background="@color/wake_black">
+ android:background="@drawable/wake_backdrop">
+
  <ImageView android:id="@+id/gameplay_background" android:layout_width="match_parent"
   android:layout_height="match_parent" android:scaleType="centerCrop"
-  android:contentDescription="Background hutan Alan Wake"/>
- <TextView android:id="@+id/background_hint" android:layout_width="match_parent"
-  android:layout_height="match_parent" android:gravity="center" android:padding="32dp"
-  android:text="WAKE IN THE DARK\nTambahkan artwork Alan Wake milikmu ke assets/alanwake/"
-  android:textColor="#FFD36A" android:textSize="14sp" android:fontFamily="monospace"
-  android:background="#17191B"/>
- <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#78000000"/>
- <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/flashlight_vignette"/>
- <ScrollView android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
-  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-   android:orientation="vertical" android:gravity="center_horizontal"
-   android:paddingStart="26dp" android:paddingEnd="26dp" android:paddingTop="26dp" android:paddingBottom="28dp">
-   <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:text="BRIGHT FALLS  /  PACIFIC NORTHWEST" android:gravity="center"
-    android:textColor="#D9D0C0" android:textSize="10sp" android:letterSpacing="0.22"
-    android:fontFamily="monospace"/>
-   <ImageView android:id="@+id/alanwake_logo" android:layout_width="230dp"
-    android:layout_height="116dp" android:layout_marginTop="8dp" android:scaleType="fitCenter"
-    android:src="@drawable/aw_logo_placeholder" android:contentDescription="Alan Wake logo"/>
+  android:contentDescription="Bright Falls forest artwork"/>
+ <View android:layout_width="match_parent" android:layout_height="match_parent"
+  android:background="#68030608"/>
+ <View android:layout_width="match_parent" android:layout_height="match_parent"
+  android:background="@drawable/flashlight_vignette"/>
+
+ <TextView android:id="@+id/background_hint" android:layout_width="wrap_content"
+  android:layout_height="wrap_content" android:layout_gravity="bottom|center_horizontal"
+  android:layout_marginBottom="8dp" android:padding="5dp"
+  android:text="BRIGHT FALLS  •  ARTWORK SLOT"
+  android:textColor="#66E9E1D5" android:textSize="8sp"
+  android:letterSpacing="0.18" android:fontFamily="monospace"
+  android:background="#55000000"/>
+
+ <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+  android:orientation="horizontal" android:paddingStart="34dp" android:paddingEnd="34dp"
+  android:paddingTop="22dp" android:paddingBottom="22dp">
+
+  <LinearLayout android:layout_width="0dp" android:layout_height="match_parent"
+   android:layout_weight="1.55" android:orientation="vertical"
+   android:gravity="center_vertical" android:paddingEnd="28dp">
+
+   <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+    android:text="BRIGHT FALLS  /  PACIFIC NORTHWEST"
+    android:textColor="#D9D0C0" android:textSize="9sp"
+    android:letterSpacing="0.24" android:fontFamily="monospace"/>
+
+   <ImageView android:id="@+id/alanwake_logo" android:layout_width="250dp"
+    android:layout_height="112dp" android:layout_marginTop="4dp"
+    android:scaleType="fitStart" android:src="@drawable/aw_logo_placeholder"
+    android:contentDescription="Alan Wake logo"/>
+
    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
     android:text="W A K E D R O I D" android:textColor="@color/wake_yellow"
-    android:textSize="23sp" android:fontFamily="monospace" android:letterSpacing="0.12"
-    android:shadowColor="#FFFFC45A" android:shadowRadius="14"/>
-   <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:layout_marginTop="5dp" android:gravity="center"
+    android:textSize="25sp" android:fontFamily="monospace" android:letterSpacing="0.14"
+    android:shadowColor="#FFFFC45A" android:shadowRadius="16"/>
+
+   <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+    android:layout_marginTop="7dp"
     android:text="THE DARKNESS IS NOT WHAT IT SEEMS"
-    android:textColor="#E6E0D7" android:textSize="10sp" android:letterSpacing="0.16"/>
-   <View android:layout_width="72dp" android:layout_height="2dp"
-    android:layout_marginTop="18dp" android:layout_marginBottom="16dp" android:background="@color/wake_red"/>
-   <TextView android:id="@+id/folder_status" android:layout_width="match_parent"
-    android:layout_height="wrap_content" android:gravity="center"
-    android:textColor="#F2E9D8" android:textSize="12sp" android:fontFamily="monospace"
-    android:background="#C9000000" android:padding="15dp"/>
+    android:textColor="#E6E0D7" android:textSize="9sp" android:letterSpacing="0.19"/>
+
+   <View android:layout_width="62dp" android:layout_height="2dp"
+    android:layout_marginTop="17dp" android:layout_marginBottom="12dp"
+    android:background="@color/wake_red"/>
+
    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:layout_marginTop="10dp" android:layout_marginBottom="16dp"
-    android:text="A light in the forest. A story waiting to be rewritten.\nPilih folder instalasi Alan Wake milikmu untuk memulai pemeriksaan."
-    android:textColor="#D8D5D0" android:textSize="12sp" android:lineSpacingExtra="3dp"
-    android:gravity="center" android:background="#9906080A" android:padding="14dp"/>
-   <Button android:id="@+id/btn_folder" android:layout_width="match_parent"
-    android:layout_height="54dp" android:text="SELECT GAME FOLDER"
-    android:textColor="@color/wake_yellow" android:textStyle="bold"
-    android:letterSpacing="0.08" android:background="@drawable/wake_button"/>
+    android:text="A LIGHT IN THE FOREST.\nA STORY WAITING TO BE REWRITTEN."
+    android:textColor="#D8D5D0" android:textSize="10sp"
+    android:lineSpacingExtra="3dp" android:letterSpacing="0.06"
+    android:fontFamily="monospace"/>
+
+   <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+    android:layout_marginTop="22dp"
+    android:text="WAKE DROID  •  UNOFFICIAL ANDROID PROJECT"
+    android:textColor="#A8A098" android:textSize="8sp" android:letterSpacing="0.13"/>
+  </LinearLayout>
+
+  <LinearLayout android:layout_width="0dp" android:layout_height="match_parent"
+   android:layout_weight="1" android:orientation="vertical"
+   android:gravity="center_vertical" android:paddingStart="22dp"
+   android:paddingEnd="4dp" android:background="#A807090B">
+
+   <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:text="NIGHT MODE  /  MAIN MENU" android:textColor="#C9BFAF"
+    android:textSize="9sp" android:letterSpacing="0.2"
+    android:fontFamily="monospace" android:gravity="center"/>
+
+   <TextView android:id="@+id/folder_status" android:layout_width="match_parent"
+    android:layout_height="wrap_content" android:layout_marginTop="13dp"
+    android:gravity="center" android:textColor="#F2E9D8" android:textSize="10sp"
+    android:fontFamily="monospace" android:background="#99000000"
+    android:padding="11dp"/>
+
    <Button android:id="@+id/btn_play" android:layout_width="match_parent"
-    android:layout_height="58dp" android:layout_marginTop="10dp" android:text="▶   PLAY"
-    android:textColor="@color/wake_yellow" android:textStyle="bold"
-    android:textSize="16sp" android:letterSpacing="0.16" android:background="@drawable/wake_button"/>
+    android:layout_height="58dp" android:layout_marginTop="13dp"
+    android:text="▶   PLAY" android:textColor="@color/wake_yellow"
+    android:textStyle="bold" android:textSize="16sp" android:letterSpacing="0.2"
+    android:background="@drawable/wake_button"/>
+
+   <Button android:id="@+id/btn_folder" android:layout_width="match_parent"
+    android:layout_height="48dp" android:layout_marginTop="8dp"
+    android:text="SELECT GAME FOLDER" android:textColor="@color/wake_yellow"
+    android:textStyle="bold" android:textSize="10sp" android:letterSpacing="0.08"
+    android:background="@drawable/wake_button"/>
+
    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:orientation="horizontal" android:layout_marginTop="10dp">
+    android:orientation="horizontal" android:layout_marginTop="8dp">
     <Button android:id="@+id/btn_settings" android:layout_width="0dp"
-     android:layout_height="48dp" android:layout_weight="1" android:text="SETTINGS"
-     android:textColor="#F0E8DB" android:textSize="11sp" android:letterSpacing="0.05"
+     android:layout_height="46dp" android:layout_weight="1" android:text="SETTINGS"
+     android:textColor="#F0E8DB" android:textSize="9sp" android:letterSpacing="0.04"
      android:background="@drawable/wake_button"/>
-    <View android:layout_width="8dp" android:layout_height="1dp"/>
+    <View android:layout_width="7dp" android:layout_height="1dp"/>
     <Button android:id="@+id/btn_controls" android:layout_width="0dp"
-     android:layout_height="48dp" android:layout_weight="1" android:text="TOUCH CONTROLS"
-     android:textColor="#F0E8DB" android:textSize="11sp" android:letterSpacing="0.02"
+     android:layout_height="46dp" android:layout_weight="1" android:text="TOUCH CONTROLS"
+     android:textColor="#F0E8DB" android:textSize="8sp" android:letterSpacing="0.01"
      android:background="@drawable/wake_button"/>
    </LinearLayout>
+
    <Button android:id="@+id/btn_logs" android:layout_width="match_parent"
-    android:layout_height="44dp" android:layout_marginTop="8dp" android:text="RUNTIME DIAGNOSTICS"
-    android:textColor="#C8C2B8" android:textSize="10sp" android:letterSpacing="0.12"
+    android:layout_height="40dp" android:layout_marginTop="7dp"
+    android:text="RUNTIME DIAGNOSTICS" android:textColor="#C8C2B8"
+    android:textSize="9sp" android:letterSpacing="0.12"
     android:background="@drawable/wake_button"/>
-   <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:layout_marginTop="18dp" android:gravity="center"
-    android:text="WAKE DROID  •  UNOFFICIAL ANDROID PROJECT"
-    android:textColor="#A8A098" android:textSize="9sp" android:letterSpacing="0.12"/>
   </LinearLayout>
- </ScrollView>
+ </LinearLayout>
 </FrameLayout>
