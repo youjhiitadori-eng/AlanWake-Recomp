@@ -40,3 +40,6 @@ Recent hardening: native preflight now rejects an incomplete FEXCore payload (in
 
 
 Renderer validation note: DXVK preflight now checks the x86 (`dxvk/x32`) D3D10Core, D3D11, and DXGI DLLs as well as the x64 set. This is important for the original 32-bit Alan Wake executable. Finding valid DLLs is still only a prerequisite; the Wine Vulkan loader and Android presentation path remain unimplemented.
+
+
+Game import hardening: recursive SAF copy now checks thread interruption between entries and during file streaming, and aborts before publishing the staged game folder. It also checks available app-private storage while copying and preserves the existing imported game until the staged replacement is complete. A cancelled or low-storage import is cleaned up without publishing a partial game directory.
