@@ -63,7 +63,7 @@ public final class GameActivity extends Activity {
 
                 int preferred = getSharedPreferences("wake_settings", MODE_PRIVATE).getInt("renderer", 0);
                 String rendererReport = RendererCapabilities.inspect(this).report(runtime, preferred);
-                if (android.os.Build.VERSION.SDK_INT >= 24) rendererReport += "\\n" + NativeBridge.vulkanProbe();
+                if (android.os.Build.VERSION.SDK_INT >= 24) rendererReport += "\n" + NativeBridge.vulkanProbe();
                 int launchResult = NativeBridge.launch(gameExe.getAbsolutePath(),
                         runtime.getAbsolutePath());
                 String launchDiagnostic = "kode " + launchResult;
