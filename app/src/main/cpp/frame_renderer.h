@@ -50,4 +50,19 @@ public:
         if (worker_.joinable()) worker_.join();
     }
 };
+// One ingress per transport connection, called by its single reader thread.
+// Renderer must outlive ingress. Reset/discard ingress after EOF or protocol error.
+class FrameIngress {
+    FrameStreamDecoder decoder_;
+    FrameRenderer& renderer_;
+public:
+    explicit FrameIngress(FrameRenderer& renderer) : renderer_(renderer) {}
+    FrameStreamResult feed(const uint8_t* bytes, size_t size) {
+        return decoder_.feed(bytes, size, [this](FramePacket frame) {
+            return renderer_.submit(std::move(frame));
+        });
+    }
+    bool incomplete() const { return decoder_.incomplete(); }
+};
+
 }
