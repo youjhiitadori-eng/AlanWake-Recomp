@@ -5,7 +5,7 @@
 #include <limits>
 #include <vector>
 namespace wake {
-namespace { struct Cache { ANativeWindow* w=nullptr; EGLDisplay d=EGL_NO_DISPLAY; EGLContext c=EGL_NO_CONTEXT; EGLSurface s=EGL_NO_SURFACE; GLuint vs=0,fs=0,program=0,tex=0; int tw=0,th=0; void reset(){if(d!=EGL_NO_DISPLAY){eglMakeCurrent(d,s,s,c);if(tex)glDeleteTextures(1,&tex);if(program)glDeleteProgram(program);if(vs)glDeleteShader(vs);if(fs)glDeleteShader(fs);eglMakeCurrent(d,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);if(s!=EGL_NO_SURFACE)eglDestroySurface(d,s);if(c!=EGL_NO_CONTEXT)eglDestroyContext(d,c);eglTerminate(d);}if(w)ANativeWindow_release(w);w=nullptr;d=EGL_NO_DISPLAY;c=EGL_NO_CONTEXT;s=EGL_NO_SURFACE;vs=fs=program=tex=0;tw=th=0;} ~Cache(){reset();}}; thread_local Cache cache; }
+namespace { struct Cache { ANativeWindow* w=nullptr; EGLDisplay d=EGL_NO_DISPLAY; EGLContext c=EGL_NO_CONTEXT; EGLSurface s=EGL_NO_SURFACE; GLuint vs=0,fs=0,program=0,tex=0; int tw=0,th=0; bool initialized=false; void reset(){if(d!=EGL_NO_DISPLAY&&initialized){eglMakeCurrent(d,s,s,c);if(tex)glDeleteTextures(1,&tex);if(program)glDeleteProgram(program);if(vs)glDeleteShader(vs);if(fs)glDeleteShader(fs);eglMakeCurrent(d,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);if(s!=EGL_NO_SURFACE)eglDestroySurface(d,s);if(c!=EGL_NO_CONTEXT)eglDestroyContext(d,c);eglTerminate(d);}if(w)ANativeWindow_release(w);w=nullptr;d=EGL_NO_DISPLAY;c=EGL_NO_CONTEXT;s=EGL_NO_SURFACE;vs=fs=program=tex=0;tw=th=0;initialized=false;} ~Cache(){reset();}}; thread_local Cache cache; }
 DisplayBackend::~DisplayBackend(){detach();}
 bool DisplayBackend::attach(ANativeWindow* w,int width,int height){
  if(!w||width<1||height<1){if(w)ANativeWindow_release(w);return false;}
@@ -20,7 +20,7 @@ bool DisplayBackend::presentRgba(const uint8_t* pixels,size_t size,int width,int
  if(last>size||row>size-last)return false;
  if(cache.w && cache.w!=window_)cache.reset(); bool fresh=!cache.w;
  EGLDisplay d=cache.d; EGLContext c=cache.c; EGLSurface s=cache.s; GLuint vs=cache.vs,fs=cache.fs,program=cache.program,tex=cache.tex;
- bool ok=true; if(fresh){cache.w=window_;ANativeWindow_acquire(cache.w);d=eglGetDisplay(EGL_DEFAULT_DISPLAY);ok=d!=EGL_NO_DISPLAY&&eglInitialize(d,nullptr,nullptr);
+ bool ok=true; if(fresh){cache.w=window_;ANativeWindow_acquire(cache.w);d=eglGetDisplay(EGL_DEFAULT_DISPLAY);ok=d!=EGL_NO_DISPLAY&&eglInitialize(d,nullptr,nullptr);cache.d=d;cache.initialized=ok;
  EGLConfig cfg=nullptr;EGLint n=0;
  EGLint attrs[]={EGL_SURFACE_TYPE,EGL_WINDOW_BIT,EGL_RENDERABLE_TYPE,EGL_OPENGL_ES2_BIT,EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,EGL_NONE};
  if(ok)ok=eglChooseConfig(d,attrs,&cfg,1,&n)&&n>0&&eglBindAPI(EGL_OPENGL_ES_API);
