@@ -37,6 +37,7 @@ class FrameSocketServer {
                 ::shutdown(client, SHUT_RDWR);
             } else {
                 (void)readFrameStream(client, ingress_);
+                ingress_.reset();
             }
             {
                 std::lock_guard<std::mutex> lock(clientMutex_);
