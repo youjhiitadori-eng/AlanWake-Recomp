@@ -6,6 +6,8 @@
  <ImageView android:id="@+id/gameplay_background" android:layout_width="match_parent"
   android:layout_height="match_parent" android:scaleType="centerCrop"
   android:contentDescription="Bright Falls rainy forest background"/>
+ <TextureView android:id="@+id/gameplay_video" android:layout_width="match_parent"
+  android:layout_height="match_parent" android:visibility="gone"/>
  <View android:layout_width="match_parent" android:layout_height="match_parent"
   android:background="#72030609"/>
  <View android:layout_width="match_parent" android:layout_height="match_parent"
