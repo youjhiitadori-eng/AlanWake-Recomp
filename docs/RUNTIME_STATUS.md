@@ -5,6 +5,8 @@ The launcher is not a verified Alan Wake runtime. Do not publish scaffold/compon
 ## Completed foundations
 
 - Android ARM64 launcher APK and package ID `com.alanwakerecomp`.
+- Persistent user-selected photo/video launcher backgrounds, with looping muted video playback and restore-on-launch.
+- Bounded-resolution photo decoding and background-video pause/resume lifecycle handling.
 - SAF folder selection and transactional import cache.
 - Windows x86/x64 PE executable preflight.
 - Native regression tests in CI.
@@ -17,7 +19,7 @@ The launcher is not a verified Alan Wake runtime. Do not publish scaffold/compon
 
 ## Current blocker
 
-The verified WCP is a Wine runtime component, not a complete WakeDroid runtime. Its extracted Proton tree is about 900 MB, before the prefix and game files. CI's ELF dependency audit confirms the Wine host uses `/system/bin/linker64`, but it also identifies dependencies not bundled in the WCP or guaranteed by Android: `libX11.so`, `libXext.so`, `libandroid-sysvshm.so`, `libasound.so`, PulseAudio, FFmpeg and GStreamer libraries. These require a deliberate display/audio dependency plan. WakeDroid has not yet integrated an X server, Android SurfaceView renderer, input bridge, audio path, or proven FEX guest execution.
+The verified WCP is a Wine runtime component, not a complete WakeDroid runtime. Its extracted Proton tree is about 900 MB, before the prefix and game files. CI's ELF dependency audit confirms the Wine host uses `/system/bin/linker64`, but it also identifies dependencies not bundled in the WCP or guaranteed by Android: `libX11.so`, `libXext.so`, `libandroid-sysvshm.so`, `libasound.so`, PulseAudio, FFmpeg and GStreamer libraries. These require a deliberate display/audio dependency plan. WakeDroid has not yet integrated a working Wine-to-Android X server/display path, game frame producer, input bridge, audio path, or proven FEX guest execution. The current native SurfaceView/frame transport is a diagnostic foundation only.
 
 The old source-build experiment against a pinned GameNative/Wine revision failed: its Android patch stack did not apply cleanly, fontconfig development files were missing, configure did not generate a Makefile, and installation therefore failed. That workflow is now manual-only. The validated upstream WCP is the preferred component candidate.
 
