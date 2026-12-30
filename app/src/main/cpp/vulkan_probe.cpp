@@ -16,7 +16,9 @@ static VkResult createWakeAndroidSurface(VkInstance instance, ANativeWindow* win
  VkAndroidSurfaceCreateInfoKHR info{};
  info.sType = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR;
  info.window = window;
- return createSurface(instance, &info, nullptr, out);
+ VkResult rc = createSurface(instance, &info, nullptr, out);
+ if (rc != VK_SUCCESS) *out = VK_NULL_HANDLE;
+ return rc;
 }
 
 extern "C" JNIEXPORT jstring JNICALL
