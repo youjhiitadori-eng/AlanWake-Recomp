@@ -37,3 +37,6 @@ No game assets belong in this repository. A green launcher CI build or a verifie
 
 
 Recent hardening: native preflight now rejects an incomplete FEXCore payload (including missing `FEXOfflineCompiler32.exe` or `FEXOfflineCompiler64.exe`) and a missing Wine `dosdevices/z:` symlink. Regression coverage checks each missing-file condition before the adapter-unavailable result.
+
+
+Renderer validation note: DXVK preflight now checks the x86 (`dxvk/x32`) D3D10Core, D3D11, and DXGI DLLs as well as the x64 set. This is important for the original 32-bit Alan Wake executable. Finding valid DLLs is still only a prerequisite; the Wine Vulkan loader and Android presentation path remain unimplemented.
