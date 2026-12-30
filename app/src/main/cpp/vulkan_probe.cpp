@@ -125,7 +125,7 @@ Java_com_wakedroid_launcher_NativeBridge_vulkanSurfaceProbe(JNIEnv* env,jclass,j
          std::vector<VkExtensionProperties> ep(en);VkResult er=ext(list[i],nullptr,&en,ep.data());
          if(er==VK_SUCCESS||er==VK_INCOMPLETE)for(uint32_t k=0;k<en&&k<ep.size();++k)hasSwap|=strcmp(ep[k].extensionName,VK_KHR_SWAPCHAIN_EXTENSION_NAME)==0;
         }
-        if(!hasSwap||formats(list[i],surface,&fn,nullptr)!=VK_SUCCESS||!fn||fn>1024||modes(list[i],surface,&mn,nullptr)!=VK_SUCCESS||!mn||mn>1024)result+="swapchain prerequisites unavailable";
+        if(!hasSwap||!formats||!modes||!cd||formats(list[i],surface,&fn,nullptr)!=VK_SUCCESS||!fn||fn>1024||modes(list[i],surface,&mn,nullptr)!=VK_SUCCESS||!mn||mn>1024)result+="swapchain prerequisites unavailable";
         else {
          std::vector<VkSurfaceFormatKHR> fs(fn);std::vector<VkPresentModeKHR> ms(mn);
          VkResult fr=formats(list[i],surface,&fn,fs.data()),mr=modes(list[i],surface,&mn,ms.data());
@@ -139,6 +139,7 @@ Java_com_wakedroid_launcher_NativeBridge_vulkanSurfaceProbe(JNIEnv* env,jclass,j
            auto gdpa=reinterpret_cast<PFN_vkGetDeviceProcAddr>(gpa(instance,"vkGetDeviceProcAddr"));
            auto dd=gdpa?reinterpret_cast<PFN_vkDestroyDevice>(gdpa(device,"vkDestroyDevice")):nullptr;
            if(!dd)dd=reinterpret_cast<PFN_vkDestroyDevice>(gpa(instance,"vkDestroyDevice"));
+           if(!dd)dd=reinterpret_cast<PFN_vkDestroyDevice>(dlsym(lib,"vkDestroyDevice"));
            auto cswap=gdpa?reinterpret_cast<PFN_vkCreateSwapchainKHR>(gdpa(device,"vkCreateSwapchainKHR")):nullptr;
            auto dswap=gdpa?reinterpret_cast<PFN_vkDestroySwapchainKHR>(gdpa(device,"vkDestroySwapchainKHR")):nullptr;
            auto images=gdpa?reinterpret_cast<PFN_vkGetSwapchainImagesKHR>(gdpa(device,"vkGetSwapchainImagesKHR")):nullptr;
