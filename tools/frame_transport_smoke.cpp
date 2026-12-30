@@ -6,6 +6,7 @@
 #include <sys/types.h>
 #include <unistd.h>
 #include <cerrno>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -53,7 +54,7 @@ std::vector<uint8_t> makeFrame(unsigned tick) {
 }
 int main(int argc,char** argv) {
     const std::string name=argc>1?argv[1]:("wakedroid-frame-"+std::to_string(::getuid()));
-    if(name.empty()||name.size()>=sizeof(sockaddr_un::sun_path)||name.find('/')!=std::string::npos) {
+    if(name.empty()||name.size()>=sizeof(((sockaddr_un*)nullptr)->sun_path)||name.find('/')!=std::string::npos) {
         std::fprintf(stderr,"Invalid abstract socket name\\n"); return 2;
     }
     int fd=::socket(AF_UNIX,SOCK_STREAM,0);
