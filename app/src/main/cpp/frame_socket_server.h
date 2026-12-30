@@ -7,6 +7,7 @@
 #include <string>
 #include <thread>
 #include <mutex>
+#include <poll.h>
 #include <sys/socket.h>
 #include <sys/types.h>
 #include <sys/un.h>
@@ -27,10 +28,16 @@ class FrameSocketServer {
         while (!stopping_.load()) {
             const int listener = listenFd_.load();
             if (listener < 0) break;
+            pollfd ready{listener, POLLIN, 0};
+            const int polled = ::poll(&ready, 1, 250);
+            if (stopping_.load()) break;
+            if (polled == 0 || (polled < 0 && errno == EINTR)) continue;
+            if (polled < 0 || (ready.revents & (POLLERR | POLLHUP | POLLNVAL))) break;
+            if ((ready.revents & POLLIN) == 0) continue;
             int client = ::accept(listener, nullptr, nullptr);
             if (client < 0) {
                 if (stopping_.load()) break;
-                if (errno == EINTR) continue;
+                if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) continue;
                 continue;
             }
             // Abstract sockets have no filesystem permissions. Restrict clients
@@ -107,13 +114,9 @@ public:
             const int client = clientFd_.load();
             if (client >= 0) ::shutdown(client, SHUT_RDWR);
         }
-        const int listener = listenFd_.exchange(-1);
-        if (listener >= 0) {
-            ::shutdown(listener, SHUT_RDWR);
-            ::close(listener);
-        }
         worker_.join();
-
+        const int listener = listenFd_.exchange(-1);
+        if (listener >= 0) ::close(listener);
     }
 };
 }
