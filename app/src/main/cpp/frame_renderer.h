@@ -2,6 +2,9 @@
 #include "frame_mailbox.h"
 #include "display_backend.h"
 #include <thread>
+#include <future>
+#include <memory>
+#include <chrono>
 
 namespace wake {
 // Lifecycle methods are called by one owner thread. Window is borrowed at start.
@@ -18,15 +21,19 @@ public:
 
     bool start(ANativeWindow* window, int width, int height) {
         if (started_ || !window || width < 1 || height < 1) return false;
+        auto ready = std::make_shared<std::promise<bool>>();
+        auto result = ready->get_future();
         ANativeWindow_acquire(window);
         try {
-            worker_ = std::thread([this, window, width, height] {
+            worker_ = std::thread([this, window, width, height, ready] {
                 DisplayBackend backend;
                 // attach consumes the acquired reference even on failure.
                 if (!backend.attach(window, width, height)) {
+                    ready->set_value(false);
                     mailbox_.close();
                     return;
                 }
+                ready->set_value(true);
                 FramePacket frame{};
                 while (mailbox_.take(frame)) {
                     if (!backend.presentFrame(frame)) {
@@ -42,6 +49,11 @@ public:
             return false;
         }
         started_ = true;
+        // A timeout closes ingress but leaves ownership with this session until stop/join.
+        if (result.wait_for(std::chrono::seconds(5)) != std::future_status::ready || !result.get()) {
+            mailbox_.close();
+            return false;
+        }
         return true;
     }
     bool submit(FramePacket frame) { return mailbox_.publish(std::move(frame)); }
