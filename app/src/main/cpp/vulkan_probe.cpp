@@ -33,7 +33,7 @@ Java_com_wakedroid_launcher_NativeBridge_vulkanProbe(JNIEnv* env,jclass){
  auto destroy=reinterpret_cast<PFN_vkDestroyInstance>(gpa(instance,"vkDestroyInstance"));
  auto devices=reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(gpa(instance,"vkEnumeratePhysicalDevices"));
  auto props=reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(gpa(instance,"vkGetPhysicalDeviceProperties"));
- if(!destroy){return env->NewStringUTF("Vulkan probe: destroy function missing");}
+ if(!destroy){dlclose(lib);return env->NewStringUTF("Vulkan probe: destroy function missing; instance cleanup unavailable");}
  uint32_t count=0;rc=devices?devices(instance,&count,nullptr):VK_ERROR_INITIALIZATION_FAILED;
  if(rc==VK_SUCCESS&&count>0&&count<256&&props){
   std::vector<VkPhysicalDevice> list(count);rc=devices(instance,&count,list.data());
