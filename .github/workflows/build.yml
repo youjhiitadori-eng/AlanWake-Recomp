@@ -76,7 +76,7 @@ jobs:
           set -euo pipefail
           g++ -std=c++17 -Wall -Wextra -Werror app/src/main/cpp/tests/frame_packet_test.cpp -o "$RUNNER_TEMP/wakedroid-frame-test"
           "$RUNNER_TEMP/wakedroid-frame-test"
-      - name: Build debug and optimized release APK
+      - name: Build debug and release APK
         run: gradle --no-daemon assembleDebug assembleRelease
       - name: Verify APK identity and size budget
         shell: bash
