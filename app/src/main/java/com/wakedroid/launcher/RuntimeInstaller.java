@@ -166,7 +166,9 @@ public final class RuntimeInstaller {
 
     private static void verifyProton(File root) throws IOException {
         requireFile(root, "profile.json");
-        requireFile(root, "bin/wineserver");
+        requireExecutable(root, "bin/wine");
+        requireExecutable(root, "bin/wineboot");
+        requireExecutable(root, "bin/wineserver");
         requireFile(root, "lib/wine/aarch64-unix/wine");
         requireFile(root, "lib/wine/aarch64-unix/ntdll.so");
         requireFile(root, "prefixPack.txz");
@@ -187,7 +189,9 @@ public final class RuntimeInstaller {
         // required by Proton verification and the native preflight adapter.
         requireFile(root, ".wakedroid-runtime");
         requireFile(root, "proton/profile.json");
-        requireFile(root, "proton/bin/wineserver");
+        requireExecutable(root, "proton/bin/wine");
+        requireExecutable(root, "proton/bin/wineboot");
+        requireExecutable(root, "proton/bin/wineserver");
         requireFile(root, "proton/lib/wine/aarch64-unix/wine");
         requireFile(root, "proton/lib/wine/aarch64-unix/ntdll.so");
         requireFile(root, "prefix/.wine/drive_c/windows/system32/libarm64ecfex.dll");
@@ -223,6 +227,13 @@ public final class RuntimeInstaller {
     private static void requireFile(File root, String relative) throws IOException {
         File file = new File(root, relative);
         if (!file.isFile() || file.length() == 0) throw new IOException("Komponen runtime hilang: " + relative);
+    }
+
+    private static void requireExecutable(File root, String relative) throws IOException {
+        File file = new File(root, relative);
+        requireFile(root, relative);
+        if (!file.canExecute())
+            throw new IOException("Komponen runtime tidak memiliki izin eksekusi: " + relative);
     }
 
     private static void copyFile(File source, File target) throws IOException {
