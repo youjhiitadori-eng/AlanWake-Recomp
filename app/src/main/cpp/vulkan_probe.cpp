@@ -190,7 +190,7 @@ Java_com_wakedroid_launcher_NativeBridge_vulkanSurfaceProbe(JNIEnv* env,jclass,j
                 uint32_t index=0;
                 if(step==VK_SUCCESS)step=acquire(device,swap,3000000000ULL,VK_NULL_HANDLE,fence,&index);
                 if(step==VK_SUBOPTIMAL_KHR)step=VK_SUCCESS;
-                if(step==VK_SUCCESS)step=wf(device,1,&fence,VK_TRUE,3000000000ULL);
+                if(step==VK_SUCCESS)step=wf(device,1,&fence,VK_TRUE,UINT64_MAX);
                 if(step==VK_SUCCESS&&index<ni&&index<imgs.size()){
                  VkCommandBufferBeginInfo bi{};bi.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;bi.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;step=begin(cmd,&bi);
                  if(step==VK_SUCCESS){
