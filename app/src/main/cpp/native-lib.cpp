@@ -152,7 +152,16 @@ Java_com_wakedroid_launcher_NativeBridge_submitFrameBytes(JNIEnv* env,jclass,jby
     if(env->ExceptionCheck())return JNI_FALSE;
     std::lock_guard<std::mutex> lock(session_mutex);
     if(!session)return JNI_FALSE;
-    auto result=session->ingress.feed(copy.data(),copy.size());
+    wake::FrameStreamResult result = wake::FrameStreamResult::invalid_header;
+    try {
+        result = session->ingress.feed(copy.data(), copy.size());
+    } catch (const std::bad_alloc&) {
+        setDiagnostic("Frame stream rejected: insufficient memory while accepting frame data.");
+        return JNI_FALSE;
+    } catch (...) {
+        setDiagnostic("Frame stream rejected: unexpected native error while accepting frame data.");
+        return JNI_FALSE;
+    }
     if(result!=wake::FrameStreamResult::ok){
         setDiagnostic("Frame stream rejected or stopped; restart the frame surface before reconnecting.");
         return JNI_FALSE;
