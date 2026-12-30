@@ -61,7 +61,8 @@ final class WcpExtractor {
                     if (!output.mkdirs() && !output.isDirectory()) throw new IOException("Cannot create " + output);
                 } else if (entry.isSymbolicLink()) {
                     String target = entry.getLinkName();
-                    if (target == null || target.isEmpty() || target.indexOf('\0') >= 0)
+                    if (target == null || target.isEmpty()
+                            || target.indexOf('\0') >= 0 || target.indexOf('\\') >= 0)
                         throw new IOException("Invalid WCP symlink target: " + name);
                     Path targetPath = Paths.get(target);
                     if (targetPath.isAbsolute()) continue; // Drop upstream machine-specific absolute drive mappings.
@@ -103,16 +104,24 @@ final class WcpExtractor {
 
         // Create symlinks only after regular files, preventing archive entries from
         // redirecting later extraction writes outside the destination.
-        for (Link link : links) {
-            File parent = link.path.getParentFile();
-            if (!parent.mkdirs() && !parent.isDirectory()) throw new IOException("Cannot create symlink parent");
-            try { Os.symlink(link.target, link.path.getAbsolutePath()); }
-            catch (Exception e) { deleteTree(destination); throw new IOException("Cannot create WCP symlink " + link.path, e); }
+        try {
+            for (Link link : links) {
+                File parent = link.path.getParentFile();
+                if (!parent.mkdirs() && !parent.isDirectory())
+                    throw new IOException("Cannot create symlink parent: " + parent);
+                Os.symlink(link.target, link.path.getAbsolutePath());
+            }
+        } catch (Exception e) {
+            try { deleteTree(destination); } catch (IOException cleanup) { e.addSuppressed(cleanup); }
+            if (e instanceof IOException) throw (IOException) e;
+            throw new IOException("Cannot create WCP symlink", e);
         }
     }
 
     private static Path safeRelative(String raw) throws IOException {
         if (raw == null || raw.isEmpty()) throw new IOException("Empty WCP entry path");
+        if (raw.indexOf('\0') >= 0 || raw.indexOf('\\') >= 0)
+            throw new IOException("Invalid WCP entry path characters: " + raw);
         Path path = Paths.get(raw);
         if (path.isAbsolute()) throw new IOException("Absolute WCP path rejected: " + raw);
         for (Path part : path) if (part.toString().equals("..")) throw new IOException("Parent traversal rejected: " + raw);
