@@ -11,6 +11,10 @@ import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.widget.*;
 import android.graphics.BitmapFactory;
+import android.graphics.SurfaceTexture;
+import android.media.MediaPlayer;
+import android.view.Surface;
+import android.view.TextureView;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashSet;
@@ -21,6 +25,8 @@ import java.util.concurrent.Executors;
 public final class LauncherActivity extends Activity {
  private static final int PICK_GAME=1001;
  private static final int PICK_BACKGROUND=1002;
+ private MediaPlayer backgroundPlayer;
+ private Surface backgroundSurface;
  private static final int MAX_SCAN_DEPTH=24;
  private static final int MAX_SCAN_DOCUMENTS=20000;
  private final ExecutorService folderWorker=Executors.newSingleThreadExecutor();
@@ -41,7 +47,18 @@ public final class LauncherActivity extends Activity {
   findViewById(R.id.resolution_value).setOnClickListener(v->startActivity(new Intent(this,SettingsActivity.class)));
   findViewById(R.id.fps_value).setOnClickListener(v->startActivity(new Intent(this,SettingsActivity.class)));
   findViewById(R.id.renderer_value).setOnClickListener(v->startActivity(new Intent(this,SettingsActivity.class)));
-  findViewById(R.id.btn_video).setOnClickListener(v->chooseBackground());
+  findViewById(R.id.btn_video).setOnClickListener(v->showBackgroundOptions());
+  TextureView video=findViewById(R.id.gameplay_video);
+  video.setSurfaceTextureListener(new TextureView.SurfaceTextureListener(){
+   @Override public void onSurfaceTextureAvailable(SurfaceTexture surface,int width,int height){
+    String saved=getPreferences(MODE_PRIVATE).getString("background_uri","");
+    String type=getPreferences(MODE_PRIVATE).getString("background_type","image");
+    if("video".equals(type)&&!saved.isEmpty())startBackgroundVideo(Uri.parse(saved),surface);
+   }
+   @Override public void onSurfaceTextureSizeChanged(SurfaceTexture surface,int width,int height){}
+   @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture surface){stopBackgroundVideo();return true;}
+   @Override public void onSurfaceTextureUpdated(SurfaceTexture surface){}
+  });
   findViewById(R.id.btn_controls).setOnClickListener(v->startActivity(new Intent(this,ControlsEditorActivity.class)));
   findViewById(R.id.btn_logs).setOnClickListener(v->new AlertDialog.Builder(this).setTitle("RUNTIME LOG").setMessage(NativeBridge.diagnostic(this)).setPositiveButton("CLOSE",null).show());
   // Prepare the runtime on the first app launch; game-folder selection stays independent.
@@ -86,12 +103,68 @@ public final class LauncherActivity extends Activity {
   }
  }
 
- private void chooseBackground(){
+ private void showBackgroundOptions(){
+  String[] options={"Pilih foto","Pilih video","Gunakan background bawaan"};
+  new AlertDialog.Builder(this).setTitle("CHANGE BACKGROUND")
+   .setItems(options,(dialog,which)->{
+    if(which==0)chooseBackground("image");
+    else if(which==1)chooseBackground("video");
+    else resetBackground();
+   }).show();
+ }
+
+ private void chooseBackground(String type){
   Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT);
   picker.addCategory(Intent.CATEGORY_OPENABLE);
-  picker.setType("image/*");
+  picker.setType(type.equals("video")?"video/*":"image/*");
   picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
   startActivityForResult(picker,PICK_BACKGROUND);
+ }
+
+ private void resetBackground(){
+  stopBackgroundVideo();
+  getPreferences(MODE_PRIVATE).edit().remove("background_uri").putString("background_type","image").apply();
+  findViewById(R.id.gameplay_video).setVisibility(android.view.View.GONE);
+  ImageView image=findViewById(R.id.gameplay_background);
+  image.setVisibility(android.view.View.VISIBLE);
+  boolean loaded=loadAssetImage("alanwake/background_gameplay.jpg",image);
+  TextView hint=findViewById(R.id.background_hint);
+  if(hint!=null)hint.setVisibility(loaded?android.view.View.GONE:android.view.View.VISIBLE);
+  Toast.makeText(this,"Background bawaan dipulihkan",Toast.LENGTH_SHORT).show();
+ }
+
+ private void startBackgroundVideo(Uri uri,SurfaceTexture texture){
+  stopBackgroundVideo();
+  try{
+   backgroundSurface=new Surface(texture);
+   backgroundPlayer=new MediaPlayer();
+   backgroundPlayer.setDataSource(this,uri);
+   backgroundPlayer.setSurface(backgroundSurface);
+   backgroundPlayer.setLooping(true);
+   backgroundPlayer.setVolume(0f,0f);
+   backgroundPlayer.setOnPreparedListener(player->{
+    player.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING);
+    player.start();
+   });
+   backgroundPlayer.setOnErrorListener((player,what,extra)->{
+    Toast.makeText(this,"Video background gagal diputar",Toast.LENGTH_LONG).show();
+    stopBackgroundVideo();
+    return true;
+   });
+   backgroundPlayer.prepareAsync();
+  }catch(Exception e){
+   stopBackgroundVideo();
+   Toast.makeText(this,"Tidak bisa membuka video: "+e.getMessage(),Toast.LENGTH_LONG).show();
+  }
+ }
+
+ private void stopBackgroundVideo(){
+  if(backgroundPlayer!=null){
+   try{backgroundPlayer.stop();}catch(Exception ignored){}
+   try{backgroundPlayer.release();}catch(Exception ignored){}
+   backgroundPlayer=null;
+  }
+  if(backgroundSurface!=null){backgroundSurface.release();backgroundSurface=null;}
  }
 
  // Decode large gallery photos close to screen resolution to avoid launcher OOM.
@@ -122,14 +195,28 @@ public final class LauncherActivity extends Activity {
   super.onActivityResult(q,result,d);
   if(result!=RESULT_OK||d==null||d.getData()==null)return;
   if(q==PICK_BACKGROUND){
-   Uri image=d.getData();
-   try{getContentResolver().takePersistableUriPermission(image,Intent.FLAG_GRANT_READ_URI_PERMISSION);}
-   catch(SecurityException e){Toast.makeText(this,"Tidak bisa menyimpan izin foto: "+e.getMessage(),Toast.LENGTH_LONG).show();return;}
-   if(loadBackgroundUri(image,findViewById(R.id.gameplay_background))){
-    getPreferences(MODE_PRIVATE).edit().putString("background_uri",image.toString()).apply();
+   Uri selected=d.getData();
+   try{getContentResolver().takePersistableUriPermission(selected,Intent.FLAG_GRANT_READ_URI_PERMISSION);}
+   catch(SecurityException e){Toast.makeText(this,"Tidak bisa menyimpan izin media: "+e.getMessage(),Toast.LENGTH_LONG).show();return;}
+   String mime=getContentResolver().getType(selected);
+   if(mime!=null&&mime.startsWith("video/")){
+    stopBackgroundVideo();
+    getPreferences(MODE_PRIVATE).edit().putString("background_uri",selected.toString()).putString("background_type","video").apply();
+    findViewById(R.id.gameplay_background).setVisibility(android.view.View.INVISIBLE);
+    TextureView video=findViewById(R.id.gameplay_video);video.setVisibility(android.view.View.VISIBLE);
+    if(video.isAvailable())startBackgroundVideo(selected,video.getSurfaceTexture());
     TextView hint=findViewById(R.id.background_hint);if(hint!=null)hint.setVisibility(android.view.View.GONE);
-    Toast.makeText(this,"Background WakeDroid diperbarui",Toast.LENGTH_SHORT).show();
-   }else Toast.makeText(this,"Foto tidak bisa dibuka. Coba pilih gambar lain.",Toast.LENGTH_LONG).show();
+    Toast.makeText(this,"Video background disimpan",Toast.LENGTH_SHORT).show();
+   }else if(mime!=null&&mime.startsWith("image/")){
+    stopBackgroundVideo();
+    TextureView video=findViewById(R.id.gameplay_video);video.setVisibility(android.view.View.GONE);
+    ImageView image=findViewById(R.id.gameplay_background);image.setVisibility(android.view.View.VISIBLE);
+    if(loadBackgroundUri(selected,image)){
+     getPreferences(MODE_PRIVATE).edit().putString("background_uri",selected.toString()).putString("background_type","image").apply();
+     TextView hint=findViewById(R.id.background_hint);if(hint!=null)hint.setVisibility(android.view.View.GONE);
+     Toast.makeText(this,"Foto background disimpan",Toast.LENGTH_SHORT).show();
+    }else Toast.makeText(this,"Foto tidak bisa dibuka. Coba gambar lain.",Toast.LENGTH_LONG).show();
+   }else Toast.makeText(this,"Format media tidak didukung",Toast.LENGTH_LONG).show();
    return;
   }
   if(q!=PICK_GAME)return;
@@ -248,6 +335,7 @@ public final class LauncherActivity extends Activity {
  }
 
  @Override protected void onDestroy(){
+  stopBackgroundVideo();
   super.onDestroy();
   folderWorker.shutdownNow();
  }
