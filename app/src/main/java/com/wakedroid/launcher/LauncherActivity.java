@@ -20,6 +20,7 @@ import java.util.concurrent.Executors;
 
 public final class LauncherActivity extends Activity {
  private static final int PICK_GAME=1001;
+ private static final int PICK_BACKGROUND=1002;
  private static final int MAX_SCAN_DEPTH=24;
  private static final int MAX_SCAN_DOCUMENTS=20000;
  private final ExecutorService folderWorker=Executors.newSingleThreadExecutor();
@@ -40,10 +41,7 @@ public final class LauncherActivity extends Activity {
   findViewById(R.id.resolution_value).setOnClickListener(v->startActivity(new Intent(this,SettingsActivity.class)));
   findViewById(R.id.fps_value).setOnClickListener(v->startActivity(new Intent(this,SettingsActivity.class)));
   findViewById(R.id.renderer_value).setOnClickListener(v->startActivity(new Intent(this,SettingsActivity.class)));
-  findViewById(R.id.btn_video).setOnClickListener(v->new AlertDialog.Builder(this)
-   .setTitle("VIDEO BACKGROUND")
-   .setMessage("Background video selection will be enabled after the media playback layer is integrated.")
-   .setPositiveButton("OK",null).show());
+  findViewById(R.id.btn_video).setOnClickListener(v->chooseBackground());
   findViewById(R.id.btn_controls).setOnClickListener(v->startActivity(new Intent(this,ControlsEditorActivity.class)));
   findViewById(R.id.btn_logs).setOnClickListener(v->new AlertDialog.Builder(this).setTitle("RUNTIME LOG").setMessage(NativeBridge.diagnostic(this)).setPositiveButton("CLOSE",null).show());
   // Prepare the runtime on the first app launch; game-folder selection stays independent.
@@ -54,7 +52,9 @@ public final class LauncherActivity extends Activity {
   ImageView background=findViewById(R.id.gameplay_background);
   ImageView logo=findViewById(R.id.alanwake_logo);
   TextView hint=findViewById(R.id.background_hint);
-  boolean hasBackground=loadAssetImage("alanwake/background_gameplay.jpg",background);
+  String savedBackground=getPreferences(MODE_PRIVATE).getString("background_uri","");
+  boolean hasBackground=!savedBackground.isEmpty() && loadBackgroundUri(Uri.parse(savedBackground),background);
+  if(!hasBackground)hasBackground=loadAssetImage("alanwake/background_gameplay.jpg",background);
   if(hint!=null)hint.setVisibility(hasBackground?android.view.View.GONE:android.view.View.VISIBLE);
   if(!loadAssetImage("alanwake/logo_alanwake.png",logo)){
    logo.setImageResource(R.drawable.aw_logo_placeholder);
@@ -86,6 +86,32 @@ public final class LauncherActivity extends Activity {
   }
  }
 
+ private void chooseBackground(){
+  Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+  picker.addCategory(Intent.CATEGORY_OPENABLE);
+  picker.setType("image/*");
+  picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+  startActivityForResult(picker,PICK_BACKGROUND);
+ }
+
+ // Decode large gallery photos close to screen resolution to avoid launcher OOM.
+ private boolean loadBackgroundUri(Uri uri,ImageView target){
+  try{
+   android.util.DisplayMetrics metrics=getResources().getDisplayMetrics();
+   int width=Math.max(1,metrics.widthPixels),height=Math.max(1,metrics.heightPixels);
+   BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;
+   try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)return false;BitmapFactory.decodeStream(in,null,bounds);}
+   if(bounds.outWidth<=0||bounds.outHeight<=0)return false;
+   BitmapFactory.Options opts=new BitmapFactory.Options();opts.inSampleSize=1;
+   while(bounds.outWidth/(opts.inSampleSize*2)>=width && bounds.outHeight/(opts.inSampleSize*2)>=height)opts.inSampleSize*=2;
+   opts.inPreferredConfig=android.graphics.Bitmap.Config.RGB_565;
+   try(InputStream in=getContentResolver().openInputStream(uri)){
+    if(in==null)return false;android.graphics.Bitmap bitmap=BitmapFactory.decodeStream(in,null,opts);
+    if(bitmap==null)return false;target.setImageBitmap(bitmap);return true;
+   }
+  }catch(Exception ignored){return false;}
+ }
+
  private void chooseFolder(){
   Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
   i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
@@ -94,7 +120,19 @@ public final class LauncherActivity extends Activity {
 
  @Override protected void onActivityResult(int q,int result,Intent d){
   super.onActivityResult(q,result,d);
-  if(q!=PICK_GAME||result!=RESULT_OK||d==null||d.getData()==null)return;
+  if(result!=RESULT_OK||d==null||d.getData()==null)return;
+  if(q==PICK_BACKGROUND){
+   Uri image=d.getData();
+   try{getContentResolver().takePersistableUriPermission(image,Intent.FLAG_GRANT_READ_URI_PERMISSION);}
+   catch(SecurityException e){Toast.makeText(this,"Tidak bisa menyimpan izin foto: "+e.getMessage(),Toast.LENGTH_LONG).show();return;}
+   if(loadBackgroundUri(image,findViewById(R.id.gameplay_background))){
+    getPreferences(MODE_PRIVATE).edit().putString("background_uri",image.toString()).apply();
+    TextView hint=findViewById(R.id.background_hint);if(hint!=null)hint.setVisibility(android.view.View.GONE);
+    Toast.makeText(this,"Background WakeDroid diperbarui",Toast.LENGTH_SHORT).show();
+   }else Toast.makeText(this,"Foto tidak bisa dibuka. Coba pilih gambar lain.",Toast.LENGTH_LONG).show();
+   return;
+  }
+  if(q!=PICK_GAME)return;
   Uri u=d.getData();
   try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}
   catch(SecurityException e){Toast.makeText(this,"SAF: "+e.getMessage(),Toast.LENGTH_LONG).show();return;}
