@@ -46,6 +46,8 @@ public final class LauncherActivity extends Activity {
    .setPositiveButton("OK",null).show());
   findViewById(R.id.btn_controls).setOnClickListener(v->startActivity(new Intent(this,ControlsEditorActivity.class)));
   findViewById(R.id.btn_logs).setOnClickListener(v->new AlertDialog.Builder(this).setTitle("RUNTIME LOG").setMessage(NativeBridge.diagnostic(this)).setPositiveButton("CLOSE",null).show());
+  // Prepare the runtime on the first app launch; game-folder selection stays independent.
+  RuntimeAutoSetup.start(this);
  }
 
  private void loadArtwork(){
