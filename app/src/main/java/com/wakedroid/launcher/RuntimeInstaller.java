@@ -32,6 +32,11 @@ public final class RuntimeInstaller {
 
     private RuntimeInstaller() {}
 
+    /** Returns true only when the pinned Proton/FEX runtime passed layout and hash checks. */
+    public static boolean isInstalled(Context context) {
+        return isComplete(new File(context.getFilesDir(), "runtime"));
+    }
+
     public static synchronized File install(Context context) throws IOException {
         return install(context, null);
     }
