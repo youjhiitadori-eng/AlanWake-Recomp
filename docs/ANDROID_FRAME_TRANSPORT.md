@@ -62,3 +62,25 @@ Before connecting Wine, a small same-UID test producer should:
 6. Verify oversized dimensions, wrong magic/version, wrong stride and wrong payload size are rejected.
 
 Only after this passes should a Wine-side capture/presentation adapter be attempted.
+
+## Standalone smoke producer
+
+`tools/frame_transport_smoke.cpp` is a tiny same-UID diagnostic sender. It creates 120 changing 2x2 test frames, deliberately fragments each frame across multiple writes, and closes cleanly. It does not read game memory or capture Wine output.
+
+Example cross-compile from a Linux host with Android NDK installed (adjust the NDK path and API level to the installed toolchain):
+
+```sh
+"$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++" \
+  -std=c++17 -O2 -Wall -Wextra tools/frame_transport_smoke.cpp \
+  -o frame_transport_smoke
+adb push frame_transport_smoke /data/local/tmp/
+adb shell chmod 755 /data/local/tmp/frame_transport_smoke
+```
+
+Open WakeDroid's GameActivity so its Surface and frame socket are active, then run:
+
+```sh
+adb shell /data/local/tmp/frame_transport_smoke
+```
+
+Expected sender output: `Sent 120 fragmented WDRG v1 test frames; disconnect complete.` The Android display should show a small changing 2x2 color pattern scaled to fit. If the socket connection fails, verify that GameActivity is still foregrounded and that the process runs under the same Android UID; a shell-launched process normally has a different UID and will be rejected by the server's `SO_PEERCRED` check. For an actual same-UID test, launch the helper as an app child process or temporarily use an in-app instrumentation test. Do not weaken the UID check for production.
