@@ -140,7 +140,9 @@ public final class BionicProcessLauncher {
     }
 
     private static void verifyAarch64Elf(File file) throws IOException {
-        byte[] header = new byte[20];
+        // Read enough of the ELF header to validate both its identity and type
+        // before handing it to Android's linker.
+        byte[] header = new byte[24];
         try (FileInputStream in = new FileInputStream(file)) {
             int offset = 0;
             while (offset < header.length) {
@@ -149,10 +151,15 @@ public final class BionicProcessLauncher {
                 offset += count;
             }
         }
+        int type = (header[16] & 0xff) | ((header[17] & 0xff) << 8);
         int machine = (header[18] & 0xff) | ((header[19] & 0xff) << 8);
+        int version = (header[20] & 0xff) | ((header[21] & 0xff) << 8) |
+                ((header[22] & 0xff) << 16) | ((header[23] & 0xff) << 24);
         if (header[0] != 0x7f || header[1] != 'E' || header[2] != 'L' ||
-                header[3] != 'F' || header[4] != 2 || header[5] != 1 || machine != 183) {
-            throw new IOException("Expected little-endian AArch64 ELF64 executable: " + file.getName());
+                header[3] != 'F' || header[4] != 2 || header[5] != 1 ||
+                header[6] != 1 || (type != 2 && type != 3) || machine != 183 || version != 1) {
+            throw new IOException("Expected valid little-endian AArch64 ELF64 executable/shared object: "
+                    + file.getName());
         }
     }
 
