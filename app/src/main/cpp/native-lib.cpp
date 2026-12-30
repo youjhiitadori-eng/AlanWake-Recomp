@@ -1,4 +1,7 @@
 #include <jni.h>
+#include <EGL/egl.h>
+#include <GLES2/gl2.h>
+#include <cstdint>
 #include <android/native_window_jni.h>
 #include <vector>
 #include "display_backend.h"
