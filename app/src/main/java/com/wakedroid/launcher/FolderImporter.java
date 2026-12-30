@@ -6,11 +6,13 @@ import android.net.Uri;
 import android.provider.DocumentsContract;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import android.os.StatFs;
 
 public final class FolderImporter {
     private static final long LIMIT = 16L * 1024 * 1024 * 1024;
     private static final String MARKER = ".wakedroid-source-uri";
     private static long total;
+    private static long availableBytes;
 
     private FolderImporter() {}
 
@@ -34,11 +36,15 @@ public final class FolderImporter {
         remove(backup);
         if (!stage.mkdirs()) throw new IOException("Tidak bisa membuat folder staging");
         total = 0;
+        StatFs storage = new StatFs(base.getAbsolutePath());
+        availableBytes = storage.getAvailableBytes();
         try {
             String documentId = DocumentsContract.getTreeDocumentId(tree);
             copy(context, tree, documentId, stage, 0);
             File exe = findExe(stage);
             if (exe == null) throw new IOException("AlanWake.exe tidak ditemukan di folder yang dipilih");
+            if (Thread.currentThread().isInterrupted())
+                throw new IOException("Import dibatalkan sebelum penyimpanan final");
             writeText(new File(stage, MARKER), source);
 
             // Keep the previous import recoverable until the new folder is published.
@@ -71,6 +77,8 @@ public final class FolderImporter {
         try (Cursor cursor = context.getContentResolver().query(children, columns, null, null, null)) {
             if (cursor == null) throw new IOException("Penyedia file tidak bisa membaca folder SAF");
             while (cursor.moveToNext()) {
+                if (Thread.currentThread().isInterrupted())
+                    throw new IOException("Import dibatalkan karena proses dihentikan");
                 String id = cursor.getString(0);
                 String name = cursor.getString(1);
                 String mime = cursor.getString(2);
@@ -96,8 +104,12 @@ public final class FolderImporter {
                             byte[] buffer = new byte[65536];
                             int count;
                             while ((count = input.read(buffer)) != -1) {
+                                if (Thread.currentThread().isInterrupted())
+                                    throw new IOException("Import dibatalkan karena proses dihentikan");
                                 total += count;
                                 if (total > LIMIT) throw new IOException("Import melebihi batas 16 GiB");
+                                if (total > availableBytes - (64L * 1024 * 1024))
+                                    throw new IOException("Ruang penyimpanan tidak cukup. Sisakan minimal 64 MiB untuk sistem.");
                                 outputStream.write(buffer, 0, count);
                             }
                         }

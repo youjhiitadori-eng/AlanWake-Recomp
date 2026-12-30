@@ -51,11 +51,15 @@ final class RendererCapabilities {
   if(mode!=OPENGL&&!vulkan)return new Check(mode,false,"Vulkan tidak terdeteksi");
   if(mode==OPENGL&&!gles3)return new Check(mode,false,"OpenGL ES 3.x tidak terdeteksi");
   if(mode==DXVK){
-   File dir=new File(runtime,"dxvk/x64");
-   for(String name:new String[]{"d3d10core.dll","dxgi.dll"}){
-    if(!isPe(new File(dir,name)))return new Check(mode,false,"DXVK x64 DLL belum valid: "+name);
+   // Alan Wake PC is a 32-bit Windows title. Validate the x86 DLL set first;
+   // keep x64 checks too so a future 64-bit title cannot silently reuse it.
+   for(String arch:new String[]{"x32","x64"}){
+    File dir=new File(runtime,"dxvk/"+arch);
+    for(String name:new String[]{"d3d10core.dll","d3d11.dll","dxgi.dll"}){
+     if(!isPe(new File(dir,name)))return new Check(mode,false,"DXVK "+arch+" DLL belum valid: "+name);
+    }
    }
-   return new Check(mode,false,"DLL D3D10/DXGI ditemukan; Vulkan loader dan presentasi belum tervalidasi");
+   return new Check(mode,false,"DXVK x86/x64 DLL ditemukan; Wine Vulkan loader dan presentasi belum tervalidasi");
   }
   return new Check(mode,false,mode==VULKAN?"Wine Vulkan loader/presentasi belum terintegrasi":"Wine OpenGL ke EGL/GLES belum terintegrasi");
  }

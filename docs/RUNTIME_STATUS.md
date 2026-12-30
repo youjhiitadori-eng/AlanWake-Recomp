@@ -34,3 +34,12 @@ The old source-build experiment against a pinned GameNative/Wine revision failed
 7. Test a user-owned Alan Wake PC installation and record GPU, renderer, resolution, FPS and crash logs.
 
 No game assets belong in this repository. A green launcher CI build or a verified Wine package does not mean gameplay works.
+
+
+Recent hardening: native preflight now rejects an incomplete FEXCore payload (including missing `FEXOfflineCompiler32.exe` or `FEXOfflineCompiler64.exe`) and a missing Wine `dosdevices/z:` symlink. Regression coverage checks each missing-file condition before the adapter-unavailable result.
+
+
+Renderer validation note: DXVK preflight now checks the x86 (`dxvk/x32`) D3D10Core, D3D11, and DXGI DLLs as well as the x64 set. This is important for the original 32-bit Alan Wake executable. Finding valid DLLs is still only a prerequisite; the Wine Vulkan loader and Android presentation path remain unimplemented.
+
+
+Game import hardening: recursive SAF copy now checks thread interruption between entries and during file streaming, and aborts before publishing the staged game folder. It also checks available app-private storage while copying and preserves the existing imported game until the staged replacement is complete. A cancelled or low-storage import is cleaned up without publishing a partial game directory.
