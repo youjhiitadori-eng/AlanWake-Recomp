@@ -1,5 +1,6 @@
 #include <jni.h>
 #include <android/native_window.h>
+#include <android/native_window_jni.h>
 #define VK_USE_PLATFORM_ANDROID_KHR 1
 #include <vulkan/vulkan.h>
 #include <dlfcn.h>
@@ -69,4 +70,61 @@ Java_com_wakedroid_launcher_NativeBridge_vulkanProbe(JNIEnv* env,jclass){
  }else result+="; no usable physical device";
  if(queues&&devices){uint32_t dc=0;if(devices(instance,&dc,nullptr)==VK_SUCCESS&&dc>0&&dc<256){std::vector<VkPhysicalDevice> ds(dc);if(devices(instance,&dc,ds.data())==VK_SUCCESS&&dc){if(deviceExt){uint32_t ec=0;VkResult er=deviceExt(ds[0],nullptr,&ec,nullptr);if(er==VK_SUCCESS&&ec>0&&ec<4096){std::vector<VkExtensionProperties> ep(ec);er=deviceExt(ds[0],nullptr,&ec,ep.data());if(er==VK_SUCCESS||er==VK_INCOMPLETE){bool swap=false;for(uint32_t i=0;i<ec&&i<ep.size();++i)swap|=strcmp(ep[i].extensionName,VK_KHR_SWAPCHAIN_EXTENSION_NAME)==0;result+=swap?"; swapchain extension available":"; swapchain extension unavailable";}else result+="; device extension query failed";}else result+="; device extension count invalid or unavailable";}else result+="; device extension function unavailable";uint32_t qc=0;queues(ds[0],&qc,nullptr);if(qc>0&&qc<1024){std::vector<VkQueueFamilyProperties> q(qc);queues(ds[0],&qc,q.data());bool graphics=false;for(uint32_t i=0;i<qc&&i<q.size();++i){if(!q[i].queueCount)continue;graphics|=(q[i].queueFlags&VK_QUEUE_GRAPHICS_BIT)!=0;}result+=graphics?"; graphics queue available":"; graphics queue unavailable";result+="; presentation support requires a real Android surface";}}}}
  destroy(instance,nullptr);dlclose(lib);return env->NewStringUTF(result.c_str());
+}
+
+ // Diagnostic only: create a temporary surface, query real device capabilities, then release it.
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_wakedroid_launcher_NativeBridge_vulkanSurfaceProbe(JNIEnv* env,jclass,jobject javaSurface) {
+ if(!javaSurface)return env->NewStringUTF("Vulkan surface: null");
+ ANativeWindow* window=ANativeWindow_fromSurface(env,javaSurface);
+ if(!window)return env->NewStringUTF("Vulkan surface: native window unavailable");
+ void* lib=dlopen("libvulkan.so",RTLD_NOW|RTLD_LOCAL);
+ if(!lib){ANativeWindow_release(window);return env->NewStringUTF("Vulkan surface: loader unavailable");}
+ auto gpa=reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(lib,"vkGetInstanceProcAddr"));
+ auto create=gpa?reinterpret_cast<PFN_vkCreateInstance>(gpa(VK_NULL_HANDLE,"vkCreateInstance")):nullptr;
+ const char* extensions[]={VK_KHR_SURFACE_EXTENSION_NAME,VK_KHR_ANDROID_SURFACE_EXTENSION_NAME};
+ VkInstanceCreateInfo ci{};ci.sType=VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+ ci.enabledExtensionCount=2;ci.ppEnabledExtensionNames=extensions;
+ VkInstance instance=VK_NULL_HANDLE;VkSurfaceKHR surface=VK_NULL_HANDLE;
+ std::string result="Vulkan surface: ";
+ VkResult rc=create?create(&ci,nullptr,&instance):VK_ERROR_INITIALIZATION_FAILED;
+ if(rc!=VK_SUCCESS)result+="instance failed ("+std::to_string(rc)+")";
+ else {
+  auto destroy=reinterpret_cast<PFN_vkDestroyInstance>(gpa(instance,"vkDestroyInstance"));
+  if(!destroy)destroy=reinterpret_cast<PFN_vkDestroyInstance>(dlsym(lib,"vkDestroyInstance"));
+  auto cs=reinterpret_cast<PFN_vkCreateAndroidSurfaceKHR>(gpa(instance,"vkCreateAndroidSurfaceKHR"));
+  auto ds=reinterpret_cast<PFN_vkDestroySurfaceKHR>(gpa(instance,"vkDestroySurfaceKHR"));
+  auto devices=reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(gpa(instance,"vkEnumeratePhysicalDevices"));
+  auto queues=reinterpret_cast<PFN_vkGetPhysicalDeviceQueueFamilyProperties>(gpa(instance,"vkGetPhysicalDeviceQueueFamilyProperties"));
+  auto support=reinterpret_cast<PFN_vkGetPhysicalDeviceSurfaceSupportKHR>(gpa(instance,"vkGetPhysicalDeviceSurfaceSupportKHR"));
+  auto caps=reinterpret_cast<PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR>(gpa(instance,"vkGetPhysicalDeviceSurfaceCapabilitiesKHR"));
+  if(!destroy||!cs||!ds||!devices||!queues||!support||!caps)result+="required entry points missing";
+  else {
+   rc=createWakeAndroidSurface(instance,window,cs,&surface);
+   if(rc!=VK_SUCCESS)result+="creation failed ("+std::to_string(rc)+")";
+   else {
+    result+="created; ";
+    uint32_t n=0;rc=devices(instance,&n,nullptr);bool found=false;
+    if(rc==VK_SUCCESS&&n>0&&n<256){
+     std::vector<VkPhysicalDevice> list(n);rc=devices(instance,&n,list.data());
+     if(rc==VK_SUCCESS||rc==VK_INCOMPLETE)for(uint32_t i=0;i<n&&i<list.size()&&!found;++i){
+      VkSurfaceCapabilitiesKHR sc{};if(caps(list[i],surface,&sc)!=VK_SUCCESS)continue;
+      uint32_t qn=0;queues(list[i],&qn,nullptr);if(!qn||qn>1024)continue;
+      std::vector<VkQueueFamilyProperties> q(qn);queues(list[i],&qn,q.data());
+      for(uint32_t j=0;j<qn&&j<q.size();++j){
+       VkBool32 present=VK_FALSE;
+       if(q[j].queueCount&&(q[j].queueFlags&VK_QUEUE_GRAPHICS_BIT)&&support(list[i],j,surface,&present)==VK_SUCCESS&&present){
+        result+="graphics/present queue "+std::to_string(j)+"; extent "+std::to_string(sc.currentExtent.width)+"x"+std::to_string(sc.currentExtent.height)+"; swapchain not created";found=true;break;
+       }
+      }
+     }
+    }
+    if(!found)result+="no verified combined graphics/present queue";
+    ds(instance,surface,nullptr);
+   }
+  }
+  if(destroy)destroy(instance,nullptr);
+ }
+ dlclose(lib);ANativeWindow_release(window);
+ return env->NewStringUTF(result.c_str());
 }
