@@ -132,10 +132,11 @@ Java_com_wakedroid_launcher_NativeBridge_startFrameSurface(JNIEnv* env,jclass,jo
         auto next=std::make_unique<Session>();
         bool ok=next->renderer.start(w,width,height);
         ANativeWindow_release(w);
+        w=nullptr;
         if(!ok)return JNI_FALSE;
         session=std::move(next);
         return JNI_TRUE;
-    } catch (...) {ANativeWindow_release(w);return JNI_FALSE;}
+    } catch (...) {if(w) ANativeWindow_release(w);return JNI_FALSE;}
 }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_wakedroid_launcher_NativeBridge_submitFrameBytes(JNIEnv* env,jclass,jbyteArray bytes) {
