@@ -30,6 +30,11 @@ Java_com_wakedroid_launcher_NativeBridge_vulkanProbe(JNIEnv* env,jclass){
  VkInstanceCreateInfo ci{};ci.sType=VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;ci.pApplicationInfo=&app;ci.enabledExtensionCount=2;ci.ppEnabledExtensionNames=names;
  VkInstance instance=VK_NULL_HANDLE;rc=create(&ci,nullptr,&instance);
  if(rc!=VK_SUCCESS){result+="instance creation failed ("+std::to_string(rc)+")";dlclose(lib);return env->NewStringUTF(result.c_str());}
+ auto surfaceSupport=reinterpret_cast<PFN_vkGetPhysicalDeviceSurfaceSupportKHR>(gpa(instance,"vkGetPhysicalDeviceSurfaceSupportKHR"));
+ auto surfaceCaps=reinterpret_cast<PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR>(gpa(instance,"vkGetPhysicalDeviceSurfaceCapabilitiesKHR"));
+ auto surfaceFormats=reinterpret_cast<PFN_vkGetPhysicalDeviceSurfaceFormatsKHR>(gpa(instance,"vkGetPhysicalDeviceSurfaceFormatsKHR"));
+ auto presentModes=reinterpret_cast<PFN_vkGetPhysicalDeviceSurfacePresentModesKHR>(gpa(instance,"vkGetPhysicalDeviceSurfacePresentModesKHR"));
+ result+=(surfaceSupport&&surfaceCaps&&surfaceFormats&&presentModes)?"surface capability entry points available; actual surface not tested":"surface capability entry points incomplete";
  auto destroy=reinterpret_cast<PFN_vkDestroyInstance>(gpa(instance,"vkDestroyInstance"));
  auto devices=reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(gpa(instance,"vkEnumeratePhysicalDevices"));
  auto props=reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(gpa(instance,"vkGetPhysicalDeviceProperties"));
