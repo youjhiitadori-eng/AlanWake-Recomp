@@ -29,7 +29,6 @@ public final class WineRuntimeProbe {
             env.put("WINESERVER", new File(proton, "bin/wineserver").getAbsolutePath());
             env.put("WINEDLLPATH", wineLibs.getAbsolutePath());
             env.put("WINEARCH", "win64");
-            // Keep loader and initialization failures visible in device smoke-test logs.
             env.put("WINEDEBUG", "warn+all,err+all");
             env.put("PATH", new File(proton, "bin").getAbsolutePath() + File.pathSeparator + "/system/bin");
             env.put("REDIRECT_EXEC__PROC_SELF_EXE", new File(proton, "bin/wine").getAbsolutePath());
@@ -39,30 +38,29 @@ public final class WineRuntimeProbe {
             env.put("DISPLAY", "");
 
             session = BionicProcessLauncher.start(
-                    context,
-                    runtime,
-                    wineboot,
-                    runtime,
+                    context, runtime, wineboot, runtime,
                     Arrays.asList(hostLibs, wineLibs, new File("/system/lib64")),
-                    Arrays.asList("-u"),
-                    env);
+                    Arrays.asList("-u"), env);
             winebootStarted = true;
 
             if (!session.waitFor(180, TimeUnit.SECONDS)) {
                 session.stop();
-                String log = session.getLog();
-                stopWineServer(context, runtime, hostLibs, wineLibs, env);
-                return new Result(false, -1, "Wineboot timed out after 180 seconds.\n" + log);
+                return new Result(false, -1, "Wineboot timed out after 180 seconds.\\n" + session.getLog());
             }
             int exit = session.waitFor();
             String log = session.getLog();
-            if (exit != 0) return new Result(false, exit, "Wineboot exited with code " + exit + ".\n" + log);
-            return new Result(true, exit, "Wineboot completed successfully.\n" + log);
+            if (exit != 0) return new Result(false, exit, "Wineboot exited with code " + exit + ".\\n" + log);
+            return new Result(true, exit, "Wineboot completed successfully.\\n" + log);
         } catch (Exception e) {
             if (session != null) session.stop();
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             return new Result(false, -1, e.getClass().getSimpleName() + ": " + e.getMessage()
-                    + (session == null ? "" : "\n" + session.getLog()));
+                    + (session == null ? "" : "\\n" + session.getLog()));
+        } finally {
+            // wineboot may leave wineserver running on success, failure, or timeout.
+            boolean interrupted = Thread.interrupted();
+            if (winebootStarted) stopWineServer(context, runtime, hostLibs, wineLibs, env);
+            if (interrupted) Thread.currentThread().interrupt();
         }
     }
 
