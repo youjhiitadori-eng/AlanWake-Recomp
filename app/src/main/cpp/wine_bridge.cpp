@@ -11,7 +11,7 @@ bool gameExists(const std::string& path) {
 }
 enum class RuntimeState { MissingGame = -1, InvalidExecutable = -3, MissingComponent = -4, AdapterUnavailable = -5 };
 struct RuntimeReport { RuntimeState state; std::string detail; };
-static bool validWindowsExe(const std::string& path) {
+static bool validWindowsExe(const std::string& path, uint16_t* detectedMachine = nullptr) {
     std::ifstream f(path, std::ios::binary | std::ios::ate);
     const auto size = f.tellg();
     if (size < 64) return false;
@@ -32,11 +32,18 @@ static bool validWindowsExe(const std::string& path) {
     if (optional < minimum || table > static_cast<uint64_t>(size) ||
         uint64_t(sections) * 40 > static_cast<uint64_t>(size) - table) return false;
     unsigned char magic[2]{}; if (!f.read(reinterpret_cast<char*>(magic), 2)) return false;
-    return machine == 0x014c ? magic[0] == 0x0b && magic[1] == 0x01 : magic[0] == 0x0b && magic[1] == 0x02;
+    const bool validMagic = machine == 0x014c
+            ? magic[0] == 0x0b && magic[1] == 0x01
+            : magic[0] == 0x0b && magic[1] == 0x02;
+    if (validMagic && detectedMachine) *detectedMachine = machine;
+    return validMagic;
 }
 static RuntimeReport inspectRuntime(const std::string& game, const std::string& runtime) {
     if (!gameExists(game)) return {RuntimeState::MissingGame, "Game executable missing: " + game};
-    if (!validWindowsExe(game)) return {RuntimeState::InvalidExecutable, "Invalid or unsupported Windows x86/x64 PE executable: " + game};
+    uint16_t gameMachine = 0;
+    if (!validWindowsExe(game, &gameMachine))
+        return {RuntimeState::InvalidExecutable, "Invalid or unsupported Windows x86/x64 PE executable: " + game};
+    const char* gameArchitecture = gameMachine == 0x014c ? "x86 (32-bit)" : "x86-64 (64-bit)";
 
     // These paths mirror RuntimeInstaller.verifyInstalledLayout/verifyProton.
     // A successful check means files exist, not that the runtime can launch games.
@@ -61,7 +68,8 @@ static RuntimeReport inspectRuntime(const std::string& game, const std::string& 
         return {RuntimeState::MissingComponent, "Installed WakeDroid runtime component missing: " + full};
 
     return {RuntimeState::AdapterUnavailable,
-            "Proton ARM64EC/FEX files are present. Android game execution, X11 display/input and audio adapters are still unavailable; game launch remains disabled."};
+            std::string("Game PE architecture: ") + gameArchitecture +
+            ". Proton ARM64EC/FEX files are present. Android game execution, X11 display/input and audio adapters are still unavailable; game launch remains disabled."};
 }
 int preflight(const std::string& game, const std::string& runtime, std::string& diagnostic) {
     auto report = inspectRuntime(game, runtime);
