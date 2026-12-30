@@ -69,13 +69,20 @@ public final class RuntimeInstaller {
         }
 
         File stage = new File(base, "runtime.stage");
-        if (stage.exists()) WcpExtractor.deleteTree(stage);
-        if (!stage.mkdirs()) throw new IOException("Tidak bisa membuat folder staging runtime.");
+        // Keep completed archives and partial .part files across app restarts.
+        // Only discard extracted staging output; it can be safely rebuilt from
+        // the checksum-verified archives kept in stage/downloads.
+        File downloads = new File(stage, "downloads");
+        if (!downloads.isDirectory() && !downloads.mkdirs())
+            throw new IOException("Tidak bisa membuat folder download runtime.");
+        for (String transientDir : new String[] {"proton", "fexcore", "prefix"}) {
+            File transientFile = new File(stage, transientDir);
+            if (transientFile.exists()) WcpExtractor.deleteTree(transientFile);
+        }
+        File oldMarker = new File(stage, ".wakedroid-runtime");
+        if (oldMarker.exists()) oldMarker.delete();
 
         try {
-            File downloads = new File(stage, "downloads");
-            if (!downloads.mkdirs())
-                throw new IOException("Tidak bisa membuat folder download runtime.");
 
             File protonArchive = new File(downloads, "proton-arm64ec.wcp");
             File fexArchive = new File(downloads, "fexcore.wcp");
@@ -150,7 +157,8 @@ public final class RuntimeInstaller {
             if (movedOldRuntime) WcpExtractor.deleteTree(backup);
             return runtime;
         } catch (Exception e) {
-            try { WcpExtractor.deleteTree(stage); } catch (Exception ignored) {}
+            // Do not erase stage/downloads here. A verified Proton archive or
+            // an interrupted .part download must survive retries and process death.
             if (e instanceof IOException) throw (IOException) e;
             throw new IOException("Instalasi runtime gagal: " + e.getMessage(), e);
         }
@@ -159,6 +167,19 @@ public final class RuntimeInstaller {
     private static void downloadVerified(String url, String expectedSha, File output,
                                          String stage, ProgressListener listener,
                                          int start, int span) throws IOException {
+        // A fully downloaded archive is reused after checking its pinned digest.
+        if (output.isFile() && output.length() > 0 &&
+                expectedSha.equals(sha256(output))) {
+            notify(listener, stage + " (sudah tersimpan)", start + span);
+            return;
+        }
+        File partial = new File(output.getParentFile(), output.getName() + ".part");
+        long existing = partial.isFile() ? partial.length() : 0;
+        if (existing > MAX_ARCHIVE_BYTES) {
+            partial.delete();
+            existing = 0;
+        }
+
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(url).openConnection();
@@ -166,63 +187,95 @@ public final class RuntimeInstaller {
             connection.setReadTimeout(60000);
             connection.setInstanceFollowRedirects(true);
             connection.setRequestProperty("User-Agent", "WakeDroid/1.0 runtime installer");
+            if (existing > 0) connection.setRequestProperty("Range", "bytes=" + existing + "-");
             connection.connect();
             int status = connection.getResponseCode();
-            // HttpURLConnection may follow redirects. Do not allow a pinned
-            // runtime download to downgrade to clear-text HTTP at the final hop.
-            if (!"https".equalsIgnoreCase(connection.getURL().getProtocol())) {
+            if (!"https".equalsIgnoreCase(connection.getURL().getProtocol()))
                 throw new IOException("Runtime download redirected away from HTTPS");
+
+            // Resume only when the server confirms the requested byte range.
+            // If it ignores Range (200), safely restart this archive from byte 0.
+            boolean append = existing > 0 && status == HttpURLConnection.HTTP_PARTIAL;
+            if (append) {
+                String range = connection.getHeaderField("Content-Range");
+                if (range == null || !range.startsWith("bytes " + existing + "-"))
+                    throw new IOException("Server returned an invalid Content-Range for runtime resume.");
+            } else if (status == HttpURLConnection.HTTP_OK) {
+                existing = 0;
+            } else {
+                throw new IOException("Download HTTP " + status);
             }
-            if (status < 200 || status >= 300) throw new IOException("Download HTTP " + status);
-            long total = connection.getContentLengthLong();
-            if (total == 0 || total > MAX_ARCHIVE_BYTES) {
+
+            long remaining = connection.getContentLengthLong();
+            if (remaining == 0 || (remaining > 0 && remaining + existing > MAX_ARCHIVE_BYTES))
                 throw new IOException("Ukuran arsip runtime tidak valid atau melebihi batas 2 GiB.");
-            }
-            // Check the destination volume after receiving the server's declared
-            // size, before creating a potentially very large partial archive.
-            // Keep a small reserve for filesystem metadata and app diagnostics.
             StatFs downloadSpace = new StatFs(output.getParentFile().getAbsolutePath());
-            long available = downloadSpace.getAvailableBytes();
-            long required = total > 0 ? total + 128L * 1024 * 1024 : MIN_FREE_BYTES;
-            if (available < required) {
-                throw new IOException("Ruang kosong tidak cukup untuk mengunduh arsip runtime ini. "
-                        + "Dibutuhkan sekitar " + (required / (1024 * 1024)) + " MB ruang kosong.");
-            }
+            long required = remaining > 0 ? remaining + 128L * 1024 * 1024 : MIN_FREE_BYTES;
+            if (downloadSpace.getAvailableBytes() < required)
+                throw new IOException("Ruang kosong tidak cukup untuk melanjutkan download runtime.");
+
             MessageDigest digest;
             try { digest = MessageDigest.getInstance("SHA-256"); }
             catch (Exception e) { throw new IOException("SHA-256 unavailable", e); }
-            long received = 0;
+            if (append) {
+                try (InputStream old = new FileInputStream(partial)) {
+                    byte[] oldBuffer = new byte[128 * 1024];
+                    int oldRead;
+                    while ((oldRead = old.read(oldBuffer)) != -1) digest.update(oldBuffer, 0, oldRead);
+                }
+            }
+            long received = existing;
+            long expectedTotal = remaining > 0 ? existing + remaining : -1;
             try (InputStream in = connection.getInputStream();
-                 FileOutputStream out = new FileOutputStream(output)) {
+                 FileOutputStream out = new FileOutputStream(partial, append)) {
                 byte[] buffer = new byte[128 * 1024];
                 int n;
                 while ((n = in.read(buffer)) != -1) {
-                    if (n > MAX_ARCHIVE_BYTES - received) {
+                    if (n > MAX_ARCHIVE_BYTES - received)
                         throw new IOException("Arsip runtime melebihi batas download 2 GiB.");
-                    }
                     out.write(buffer, 0, n);
                     digest.update(buffer, 0, n);
                     received += n;
-                    if (total > 0) {
-                        int percent = start + (int) Math.min(span, received * span / total);
-                        notify(listener, stage, percent);
+                    if (expectedTotal > 0) {
+                        int percent = start + (int) Math.min(span,
+                                (received - existing) * span / Math.max(1, expectedTotal - existing));
+                        notify(listener, stage + " (melanjutkan download)", percent);
                     }
                 }
                 out.getFD().sync();
             }
-            if (received == 0 || (total > 0 && received != total)) {
-                output.delete();
-                throw new IOException("Download runtime tidak lengkap: ukuran diterima tidak cocok.");
-            }
+            if (received == 0 || (expectedTotal > 0 && received != expectedTotal))
+                throw new IOException("Download runtime belum lengkap; file sementara disimpan untuk dilanjutkan.");
+
             StringBuilder actual = new StringBuilder();
-            for (byte b : digest.digest()) actual.append(String.format(Locale.ROOT, "%02x", b & 255));
+            for (byte b : digest.digest())
+                actual.append(String.format(Locale.ROOT, "%02x", b & 255));
             if (!expectedSha.equals(actual.toString())) {
-                output.delete();
+                partial.delete();
                 throw new IOException("Checksum runtime tidak cocok: " + actual);
             }
+            if (output.exists() && !output.delete())
+                throw new IOException("Tidak bisa mengganti arsip runtime lama.");
+            if (!partial.renameTo(output))
+                throw new IOException("Tidak bisa menyimpan arsip runtime yang sudah diverifikasi.");
         } finally {
             if (connection != null) connection.disconnect();
         }
+    }
+
+    private static String sha256(File file) throws IOException {
+        MessageDigest digest;
+        try { digest = MessageDigest.getInstance("SHA-256"); }
+        catch (Exception e) { throw new IOException("SHA-256 unavailable", e); }
+        try (InputStream in = new FileInputStream(file)) {
+            byte[] buffer = new byte[128 * 1024];
+            int n;
+            while ((n = in.read(buffer)) != -1) digest.update(buffer, 0, n);
+        }
+        StringBuilder result = new StringBuilder();
+        for (byte b : digest.digest())
+            result.append(String.format(Locale.ROOT, "%02x", b & 255));
+        return result.toString();
     }
 
     private static void verifyProton(File root) throws IOException {
