@@ -34,4 +34,46 @@ final class RendererCapabilities {
   if(mode==DXVK){e.put("DXVK_LOG_LEVEL","warn");e.put("DXVK_STATE_CACHE_PATH",privateCache.getAbsolutePath());}
   return e;
  }
+
+ static final class Check {
+  final int mode; final boolean ready; final String reason;
+  Check(int m,boolean r,String s){mode=m;ready=r;reason=s;}
+ }
+ static int[] fallbackOrder(int preferred){
+  if(preferred<0||preferred>2)preferred=0;
+  if(preferred==DXVK)return new int[]{DXVK,VULKAN,OPENGL};
+  if(preferred==VULKAN)return new int[]{VULKAN,OPENGL};
+  return new int[]{OPENGL};
+ }
+ Check preflight(File runtime,int mode){
+  if(mode!=OPENGL&&!vulkan)return new Check(mode,false,"Vulkan tidak terdeteksi");
+  if(mode==OPENGL&&!gles3)return new Check(mode,false,"OpenGL ES 3.x tidak terdeteksi");
+  if(mode==DXVK){
+   File dir=new File(runtime,"dxvk/x64");
+   for(String name:new String[]{"d3d11.dll","dxgi.dll"}){
+    if(!isPe(new File(dir,name)))return new Check(mode,false,"DXVK x64 DLL belum valid: "+name);
+   }
+   return new Check(mode,false,"DLL ditemukan; Vulkan loader dan presentasi belum tervalidasi");
+  }
+  return new Check(mode,false,mode==VULKAN?"Wine Vulkan loader/presentasi belum terintegrasi":"Wine OpenGL ke EGL/GLES belum terintegrasi");
+ }
+ private static boolean isPe(File f){
+  try(java.io.RandomAccessFile in=new java.io.RandomAccessFile(f,"r")){
+   if(in.length()<256||in.readUnsignedByte()!=77||in.readUnsignedByte()!=90)return false;
+   in.seek(60);int off=Integer.reverseBytes(in.readInt());
+   if(off<64||off>in.length()-24)return false;
+   in.seek(off);if(in.readInt()!=0x00004550)return false;
+   int machine=Short.toUnsignedInt(Short.reverseBytes(in.readShort()));
+   in.seek(off+24);int magic=Short.toUnsignedInt(Short.reverseBytes(in.readShort()));
+   return machine==0x8664&&magic==0x20b;
+  }catch(java.io.IOException ex){return false;}
+ }
+ String report(File runtime,int preferred){
+  StringBuilder b=new StringBuilder("Renderer preflight (belum menjalankan backend):");
+  for(int mode:fallbackOrder(preferred)){
+   Check c=preflight(runtime,mode);
+   b.append("\\n").append(mode==DXVK?"DXVK":mode==VULKAN?"Vulkan Native":"OpenGL Native").append(": ").append(c.reason);
+  }
+  return b.toString();
+ }
 }
