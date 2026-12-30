@@ -225,7 +225,7 @@ public final class RuntimeInstaller {
         requireExecutable(root, "bin/wine");
         requireExecutable(root, "bin/wineboot");
         requireExecutable(root, "bin/wineserver");
-        requireFile(root, "lib/wine/aarch64-unix/wine");
+        requireExecutable(root, "lib/wine/aarch64-unix/wine");
         requireFile(root, "lib/wine/aarch64-unix/ntdll.so");
         requireFile(root, "prefixPack.txz");
         File wine = new File(root, "lib/wine/aarch64-unix/wine");
@@ -248,7 +248,7 @@ public final class RuntimeInstaller {
         requireExecutable(root, "proton/bin/wine");
         requireExecutable(root, "proton/bin/wineboot");
         requireExecutable(root, "proton/bin/wineserver");
-        requireFile(root, "proton/lib/wine/aarch64-unix/wine");
+        requireExecutable(root, "proton/lib/wine/aarch64-unix/wine");
         requireFile(root, "proton/lib/wine/aarch64-unix/ntdll.so");
         requireFile(root, "prefix/.wine/drive_c/windows/system32/libarm64ecfex.dll");
         requireFile(root, "prefix/.wine/drive_c/windows/system32/libwow64fex.dll");
