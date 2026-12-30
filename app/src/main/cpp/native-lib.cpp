@@ -5,6 +5,8 @@
 #include <android/native_window_jni.h>
 #include <vector>
 #include "display_backend.h"
+#include "frame_renderer.h"
+#include <memory>
 #include <mutex>
 #include <string>
 #include "wine_bridge.h"
@@ -107,4 +109,50 @@ Java_com_wakedroid_launcher_NativeBridge_probeSurface(JNIEnv* env, jclass, jobje
     ANativeWindow_release(window);
     setDiagnostic(ok ? "EGL/GLES2 diagnostic swap succeeded (not game output)." : "EGL diagnostic failed: " + std::to_string(error));
     return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+namespace {
+std::mutex session_mutex;
+struct Session {
+    wake::FrameRenderer renderer;
+    wake::FrameIngress ingress{renderer};
+};
+std::unique_ptr<Session> session;
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_wakedroid_launcher_NativeBridge_startFrameSurface(JNIEnv* env,jclass,jobject surface) {
+    if (!surface) return JNI_FALSE;
+    ANativeWindow* w=ANativeWindow_fromSurface(env,surface);
+    if (!w) return JNI_FALSE;
+    int width=ANativeWindow_getWidth(w),height=ANativeWindow_getHeight(w);
+    std::lock_guard<std::mutex> lock(session_mutex);
+    if(session){ANativeWindow_release(w);return JNI_FALSE;}
+    try {
+        auto next=std::make_unique<Session>();
+        bool ok=next->renderer.start(w,width,height);
+        ANativeWindow_release(w);
+        if(!ok)return JNI_FALSE;
+        session=std::move(next);
+        return JNI_TRUE;
+    } catch (...) {ANativeWindow_release(w);return JNI_FALSE;}
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_wakedroid_launcher_NativeBridge_submitFrameBytes(JNIEnv* env,jclass,jbyteArray bytes) {
+    if(!bytes)return JNI_FALSE;
+    jsize n=env->GetArrayLength(bytes);
+    if(n<0||n>64*1024)return JNI_FALSE;
+    std::vector<uint8_t> copy;
+    try {copy.resize(static_cast<size_t>(n));}catch(...){return JNI_FALSE;}
+    if(n)env->GetByteArrayRegion(bytes,0,n,reinterpret_cast<jbyte*>(copy.data()));
+    if(env->ExceptionCheck())return JNI_FALSE;
+    std::lock_guard<std::mutex> lock(session_mutex);
+    if(!session)return JNI_FALSE;
+    auto result=session->ingress.feed(copy.data(),copy.size());
+    return result==wake::FrameStreamResult::ok ? JNI_TRUE : JNI_FALSE;
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_wakedroid_launcher_NativeBridge_stopFrameSurface(JNIEnv*,jclass) {
+    std::unique_ptr<Session> old;
+    {std::lock_guard<std::mutex> lock(session_mutex);old=std::move(session);}
+    if(old)old->renderer.stop();
 }
