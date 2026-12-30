@@ -15,7 +15,9 @@ final class RendererCapabilities {
  static RendererCapabilities inspect(Context c){
   PackageManager pm=c.getPackageManager();
   ActivityManager am=(ActivityManager)c.getSystemService(Context.ACTIVITY_SERVICE);
-  boolean g=am!=null && am.getDeviceConfigurationInfo().reqGlEsVersion>=0x30000;
+  android.content.pm.ConfigurationInfo config=am==null?null:am.getDeviceConfigurationInfo();
+  int es=config==null?0:config.reqGlEsVersion;
+  boolean g=es>=0x30000;
   boolean v=Build.VERSION.SDK_INT>=24 && pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL)
    && pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION);
   return new RendererCapabilities(v,g);
@@ -79,7 +81,7 @@ final class RendererCapabilities {
   StringBuilder b=new StringBuilder("Renderer preflight (belum menjalankan backend):");
   for(int mode:fallbackOrder(preferred)){
    Check c=preflight(runtime,mode);
-   b.append("\\n").append(mode==DXVK?"DXVK":mode==VULKAN?"Vulkan Native":"OpenGL Native").append(": ").append(c.reason);
+   b.append("\n").append(mode==DXVK?"DXVK":mode==VULKAN?"Vulkan Native":"OpenGL Native").append(": ").append(c.reason);
   }
   return b.toString();
  }
