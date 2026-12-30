@@ -8,6 +8,7 @@
 
 namespace wake {
 // Lifecycle methods are called by one owner thread. Window is borrowed at start.
+// Readiness confirms native-window attachment only; EGL is initialized on first frame.
 // A session is single-use; create another instance after surface recreation.
 class FrameRenderer {
     FrameMailbox mailbox_;
@@ -50,6 +51,7 @@ public:
         }
         started_ = true;
         // A timeout closes ingress but leaves ownership with this session until stop/join.
+        // This handshake does not claim EGL/GLES is ready: that is lazy in presentRgba().
         if (result.wait_for(std::chrono::seconds(5)) != std::future_status::ready || !result.get()) {
             mailbox_.close();
             return false;
