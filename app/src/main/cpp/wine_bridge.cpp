@@ -61,6 +61,20 @@ static RuntimeReport inspectRuntime(const std::string& game, const std::string& 
         if (stat(full.c_str(), &s) != 0 || !S_ISREG(s.st_mode))
             return {RuntimeState::MissingComponent, "Installed WakeDroid runtime component missing: " + full};
     }
+    constexpr std::array<const char*, 3> launchFiles{
+        "proton/bin/wine",
+        "proton/bin/wineboot",
+        "proton/bin/wineserver"
+    };
+    for (auto p : launchFiles) {
+        struct stat executable{};
+        const std::string fullPath = runtime + "/" + p;
+        if (stat(fullPath.c_str(), &executable) != 0 || !S_ISREG(executable.st_mode))
+            return {RuntimeState::MissingComponent, "Required Wine launcher component missing: " + fullPath};
+        if ((executable.st_mode & (S_IXUSR | S_IXGRP | S_IXOTH)) == 0)
+            return {RuntimeState::MissingComponent, "Wine launcher is not marked executable: " + fullPath};
+    }
+
     constexpr const char* wow64 = "prefix/.wine/drive_c/windows/system32/libwow64fex.dll";
     struct stat s{};
     const std::string full = runtime + "/" + wow64;
