@@ -6,6 +6,7 @@
 #include <vector>
 #include "display_backend.h"
 #include "frame_renderer.h"
+#include "frame_stream_io.h"
 #include <memory>
 #include <mutex>
 #include <string>
