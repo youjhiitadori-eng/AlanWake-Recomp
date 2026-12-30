@@ -83,14 +83,23 @@ public:
 class FrameIngress {
     FrameStreamDecoder decoder_;
     FrameRenderer& renderer_;
+    mutable std::mutex mutex_;
 public:
     explicit FrameIngress(FrameRenderer& renderer) : renderer_(renderer) {}
     FrameStreamResult feed(const uint8_t* bytes, size_t size) {
+        std::lock_guard<std::mutex> lock(mutex_);
         return decoder_.feed(bytes, size, [this](FramePacket frame) {
             return renderer_.submit(std::move(frame));
         });
     }
-    bool incomplete() const { return decoder_.incomplete(); }
+    void reset() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        decoder_.reset();
+    }
+    bool incomplete() const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return decoder_.incomplete();
+    }
 };
 
 }
