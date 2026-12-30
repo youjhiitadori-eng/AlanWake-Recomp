@@ -77,17 +77,31 @@ Java_com_wakedroid_launcher_NativeBridge_probeSurface(JNIEnv* env, jclass, jobje
         ANativeWindow_release(window);
         return JNI_FALSE;
     }
-    std::vector<uint8_t> pixels;
-    try { pixels.resize(static_cast<size_t>(width) * height * 4); }
-    catch (const std::bad_alloc&) { ANativeWindow_release(window); return JNI_FALSE; }
-    for (int y=0; y<height; ++y) for (int x=0; x<width; ++x) {
-        const size_t i=(static_cast<size_t>(y)*width+x)*4;
-        const bool grid=x%64==0 || y%64==0;
-        pixels[i]=grid?30:12; pixels[i+1]=grid?95:18;
-        pixels[i+2]=grid?85:25; pixels[i+3]=255;
+    // EGL diagnostic only: no Wine/game frames are connected here.
+    EGLDisplay display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    EGLSurface eglSurface = EGL_NO_SURFACE;
+    EGLContext context = EGL_NO_CONTEXT;
+    EGLConfig config = nullptr;
+    EGLint count = 0;
+    bool ok = display != EGL_NO_DISPLAY && eglInitialize(display, nullptr, nullptr);
+    const EGLint attrs[] = {EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL_RED_SIZE, 8,
+        EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_NONE};
+    if (ok) ok = eglChooseConfig(display, attrs, &config, 1, &count) && count > 0;
+    if (ok) ok = eglBindAPI(EGL_OPENGL_ES_API);
+    const EGLint ctxAttrs[] = {EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE};
+    if (ok) { context = eglCreateContext(display, config, EGL_NO_CONTEXT, ctxAttrs); ok = context != EGL_NO_CONTEXT; }
+    if (ok) { eglSurface = eglCreateWindowSurface(display, config, window, nullptr); ok = eglSurface != EGL_NO_SURFACE; }
+    if (ok) ok = eglMakeCurrent(display, eglSurface, eglSurface, context);
+    if (ok) { glViewport(0, 0, width, height); glClearColor(0.04f, 0.08f, 0.12f, 1.f); glClear(GL_COLOR_BUFFER_BIT); ok = eglSwapBuffers(display, eglSurface); }
+    const EGLint error = eglGetError();
+    if (display != EGL_NO_DISPLAY) {
+        eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+        if (eglSurface != EGL_NO_SURFACE) eglDestroySurface(display, eglSurface);
+        if (context != EGL_NO_CONTEXT) eglDestroyContext(display, context);
+        eglTerminate(display);
     }
-    wake::DisplayBackend backend;
-    if (!backend.attach(window,width,height)) return JNI_FALSE;
-    return backend.presentRgba(pixels.data(),pixels.size(),width,height,static_cast<size_t>(width)*4)
-        ? JNI_TRUE : JNI_FALSE;
+    ANativeWindow_release(window);
+    setDiagnostic(ok ? "EGL/GLES2 diagnostic swap succeeded (not game output)." : "EGL diagnostic failed: " + std::to_string(error));
+    return ok ? JNI_TRUE : JNI_FALSE;
 }
