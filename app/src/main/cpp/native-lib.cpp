@@ -7,6 +7,7 @@
 #include "display_backend.h"
 #include "frame_renderer.h"
 #include "frame_stream_io.h"
+#include "frame_socket_server.h"
 #include <memory>
 #include <mutex>
 #include <string>
@@ -119,6 +120,7 @@ std::mutex session_mutex;
 struct Session {
     wake::FrameRenderer renderer;
     wake::FrameIngress ingress{renderer};
+    wake::FrameSocketServer transport{ingress};
 };
 std::unique_ptr<Session> session;
 }
@@ -140,6 +142,33 @@ Java_com_wakedroid_launcher_NativeBridge_startFrameSurface(JNIEnv* env,jclass,jo
         setDiagnostic("Frame surface attached; EGL/GLES initialization is deferred until the first game frame.");
         return JNI_TRUE;
     } catch (...) {if(w) ANativeWindow_release(w);return JNI_FALSE;}
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_wakedroid_launcher_NativeBridge_startFrameTransport(JNIEnv* env,jclass,jstring socketName) {
+    if (!socketName) {
+        setDiagnostic("Frame transport rejected: socket name is missing.");
+        return JNI_FALSE;
+    }
+    const char* rawName = env->GetStringUTFChars(socketName, nullptr);
+    if (!rawName) return JNI_FALSE;
+    const std::string name(rawName);
+    env->ReleaseStringUTFChars(socketName, rawName);
+    std::lock_guard<std::mutex> lock(session_mutex);
+    if (!session) {
+        setDiagnostic("Frame transport unavailable: attach the Android surface first.");
+        return JNI_FALSE;
+    }
+    if (!session->transport.start(name)) {
+        setDiagnostic("Frame transport failed to bind its local abstract Unix socket.");
+        return JNI_FALSE;
+    }
+    setDiagnostic("Frame transport listening on Android abstract Unix socket: " + name);
+    return JNI_TRUE;
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_wakedroid_launcher_NativeBridge_stopFrameTransport(JNIEnv*,jclass) {
+    std::lock_guard<std::mutex> lock(session_mutex);
+    if (session) session->transport.stop();
 }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_wakedroid_launcher_NativeBridge_submitFrameBytes(JNIEnv* env,jclass,jbyteArray bytes) {
@@ -187,5 +216,5 @@ Java_com_wakedroid_launcher_NativeBridge_submitFrameBytes(JNIEnv* env,jclass,jby
 extern "C" JNIEXPORT void JNICALL
 Java_com_wakedroid_launcher_NativeBridge_stopFrameSurface(JNIEnv*,jclass) {
     std::lock_guard<std::mutex> lock(session_mutex);
-    if(session){session->renderer.stop();session.reset();}
+    if(session){session->transport.stop();session->renderer.stop();session.reset();}
 }
