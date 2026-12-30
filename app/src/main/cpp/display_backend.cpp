@@ -33,6 +33,7 @@ bool DisplayBackend::presentRgba(const uint8_t* pixels,size_t size,int width,int
  const char* v="attribute vec2 p; attribute vec2 uv; varying vec2 t; void main(){t=uv;gl_Position=vec4(p,0.,1.);}";
  const char* f="precision mediump float; varying vec2 t; uniform sampler2D image; void main(){gl_FragColor=texture2D(image,t);}";
  auto compile=[](GLenum type,const char* src){GLuint sh=glCreateShader(type);if(!sh)return GLuint(0);glShaderSource(sh,1,&src,nullptr);glCompileShader(sh);GLint good=0;glGetShaderiv(sh,GL_COMPILE_STATUS,&good);if(!good){glDeleteShader(sh);return GLuint(0);}return sh;};
+ if(ok){GLint maxTexture=0;glGetIntegerv(GL_MAX_TEXTURE_SIZE,&maxTexture);ok=maxTexture>0&&width<=maxTexture&&height<=maxTexture;}
  if(ok){vs=compile(GL_VERTEX_SHADER,v);fs=compile(GL_FRAGMENT_SHADER,f);ok=vs&&fs;}
  if(ok){program=glCreateProgram();if(program){glAttachShader(program,vs);glAttachShader(program,fs);glBindAttribLocation(program,0,"p");glBindAttribLocation(program,1,"uv");glLinkProgram(program);GLint good=0;glGetProgramiv(program,GL_LINK_STATUS,&good);ok=good;}else ok=false;}
  cache.d=d;cache.c=c;cache.s=s;cache.vs=vs;cache.fs=fs;cache.program=program; if(!ok){cache.reset();return false;} } else ok=eglMakeCurrent(d,s,s,c);
