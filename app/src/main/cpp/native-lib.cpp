@@ -133,7 +133,7 @@ Java_com_wakedroid_launcher_NativeBridge_startFrameSurface(JNIEnv* env,jclass,jo
         bool ok=next->renderer.start(w,width,height);
         ANativeWindow_release(w);
         w=nullptr;
-        if(!ok)return JNI_FALSE;
+        if(!ok){setDiagnostic("Frame surface attach failed or timed out; runtime ingress not started.");return JNI_FALSE;}
         session=std::move(next);
         return JNI_TRUE;
     } catch (...) {if(w) ANativeWindow_release(w);return JNI_FALSE;}
