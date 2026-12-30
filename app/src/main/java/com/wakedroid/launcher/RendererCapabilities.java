@@ -64,8 +64,15 @@ final class RendererCapabilities {
    if(off<64||off>in.length()-24)return false;
    in.seek(off);if(in.readInt()!=0x00004550)return false;
    int machine=Short.toUnsignedInt(Short.reverseBytes(in.readShort()));
-   in.seek(off+24);int magic=Short.toUnsignedInt(Short.reverseBytes(in.readShort()));
-   return machine==0x8664&&magic==0x20b;
+   int sections=Short.toUnsignedInt(Short.reverseBytes(in.readShort()));
+   in.seek(off+20);
+   int optionalSize=Short.toUnsignedInt(Short.reverseBytes(in.readShort()));
+   int flags=Short.toUnsignedInt(Short.reverseBytes(in.readShort()));
+   int magic=Short.toUnsignedInt(Short.reverseBytes(in.readShort()));
+   long sectionTable=(long)off+24+optionalSize;
+   return machine==0x8664&&magic==0x20b&&(flags&0x2000)!=0
+    &&sections>0&&sections<=96&&optionalSize>=112
+    &&sectionTable+(long)sections*40<=in.length();
   }catch(java.io.IOException ex){return false;}
  }
  String report(File runtime,int preferred){
