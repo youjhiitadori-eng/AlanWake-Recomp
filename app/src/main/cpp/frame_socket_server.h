@@ -8,6 +8,7 @@
 #include <thread>
 #include <mutex>
 #include <sys/socket.h>
+#include <sys/types.h>
 #include <sys/un.h>
 #include <unistd.h>
 
@@ -30,6 +31,16 @@ class FrameSocketServer {
             if (client < 0) {
                 if (stopping_.load()) break;
                 if (errno == EINTR) continue;
+                continue;
+            }
+            // Abstract sockets have no filesystem permissions. Restrict clients
+            // to this app's UID so unrelated local apps cannot inject frames.
+            ucred credentials{};
+            socklen_t credentialsLength = sizeof(credentials);
+            if (::getsockopt(client, SOL_SOCKET, SO_PEERCRED,
+                    &credentials, &credentialsLength) != 0 ||
+                credentials.uid != ::getuid()) {
+                ::close(client);
                 continue;
             }
             { std::lock_guard<std::mutex> lock(clientMutex_); clientFd_.store(client); }
