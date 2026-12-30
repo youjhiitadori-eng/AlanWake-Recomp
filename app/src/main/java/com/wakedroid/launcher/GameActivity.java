@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
@@ -19,7 +21,18 @@ public final class GameActivity extends Activity {
 
         FrameLayout frame = new FrameLayout(this);
         setContentView(frame);
-        DisplayProbeView display = new DisplayProbeView(this, value -> surfaceState = value);
+        SurfaceView display = new SurfaceView(this);
+        display.getHolder().addCallback(new SurfaceHolder.Callback() {
+            @Override public void surfaceCreated(SurfaceHolder holder) {
+                boolean ok=NativeBridge.startFrameSurface(holder.getSurface());
+                surfaceState=ok ? "renderer thread aktif (menunggu frame)" : "renderer gagal dimulai";
+            }
+            @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height) { }
+            @Override public void surfaceDestroyed(SurfaceHolder holder) {
+                NativeBridge.stopFrameSurface();
+                surfaceState="surface dilepas";
+            }
+        });
         frame.addView(display, new FrameLayout.LayoutParams(-1, -1));
         status = new TextView(this);
         status.setTextColor(0xffffffff);
@@ -57,7 +70,7 @@ public final class GameActivity extends Activity {
                         + probe.diagnostic + "\n" + rendererReport + "\n"
                         + "Native launch preflight: " + launchDiagnostic + "\n"
                         + "Display lokal: " + surfaceState + "\n"
-                        + "GAMEPLAY BELUM AKTIF: native launch adapter, X11/frame bridge, "
+                        + "GAMEPLAY BELUM AKTIF: native launch adapter, X11/game frame producer, "
                         + "input, audio dan DirectX/DXVK masih belum tersedia.";
                 NativeBridge.saveDiagnostic(this, diagnostic);
                 showStatus(diagnostic);
