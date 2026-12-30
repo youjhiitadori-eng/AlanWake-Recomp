@@ -129,7 +129,7 @@ Java_com_wakedroid_launcher_NativeBridge_vulkanSurfaceProbe(JNIEnv* env,jclass,j
         else {
          std::vector<VkSurfaceFormatKHR> fs(fn);std::vector<VkPresentModeKHR> ms(mn);
          VkResult fr=formats(list[i],surface,&fn,fs.data()),mr=modes(list[i],surface,&mn,ms.data());
-         if((fr!=VK_SUCCESS&&fr!=VK_INCOMPLETE)||(mr!=VK_SUCCESS&&mr!=VK_INCOMPLETE)||!fn||!mn||!(sc.supportedUsageFlags&VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT))result+="surface format/mode/usage unavailable";
+         if((fr!=VK_SUCCESS&&fr!=VK_INCOMPLETE)||(mr!=VK_SUCCESS&&mr!=VK_INCOMPLETE)||!fn||!mn||!(sc.supportedUsageFlags&VK_IMAGE_USAGE_TRANSFER_DST_BIT))result+="surface format/mode/usage unavailable";
          else {
           float priority=1.f;VkDeviceQueueCreateInfo qi{};qi.sType=VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;qi.queueFamilyIndex=j;qi.queueCount=1;qi.pQueuePriorities=&priority;
           const char* de[]={VK_KHR_SWAPCHAIN_EXTENSION_NAME};VkDeviceCreateInfo di{};di.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;di.queueCreateInfoCount=1;di.pQueueCreateInfos=&qi;di.enabledExtensionCount=1;di.ppEnabledExtensionNames=de;
@@ -154,10 +154,63 @@ Java_com_wakedroid_launcher_NativeBridge_vulkanSurfaceProbe(JNIEnv* env,jclass,j
             uint32_t count=sc.minImageCount;if(count<UINT32_MAX&&(!sc.maxImageCount||count<sc.maxImageCount))++count;
             if(!extent.width||!extent.height||!alpha)result+="invalid surface extent/alpha";
             else {
-             VkSwapchainCreateInfoKHR si{};si.sType=VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;si.surface=surface;si.minImageCount=count;si.imageFormat=fmt.format;si.imageColorSpace=fmt.colorSpace;si.imageExtent=extent;si.imageArrayLayers=1;si.imageUsage=VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;si.imageSharingMode=VK_SHARING_MODE_EXCLUSIVE;si.preTransform=sc.currentTransform;si.compositeAlpha=alpha;si.presentMode=VK_PRESENT_MODE_FIFO_KHR;si.clipped=VK_TRUE;
+             VkSwapchainCreateInfoKHR si{};si.sType=VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;si.surface=surface;si.minImageCount=count;si.imageFormat=fmt.format;si.imageColorSpace=fmt.colorSpace;si.imageExtent=extent;si.imageArrayLayers=1;si.imageUsage=VK_IMAGE_USAGE_TRANSFER_DST_BIT;si.imageSharingMode=VK_SHARING_MODE_EXCLUSIVE;si.preTransform=sc.currentTransform;si.compositeAlpha=alpha;si.presentMode=VK_PRESENT_MODE_FIFO_KHR;si.clipped=VK_TRUE;
              VkSwapchainKHR swap=VK_NULL_HANDLE;VkResult sr=cswap(device,&si,nullptr,&swap);
              if(sr!=VK_SUCCESS)result+="swapchain failed ("+std::to_string(sr)+")";
-             else {uint32_t ni=0;VkResult ir=images(device,swap,&ni,nullptr);result+=ir==VK_SUCCESS?"swapchain created; images "+std::to_string(ni)+"; extent "+std::to_string(extent.width)+"x"+std::to_string(extent.height)+"; no frame presented":"swapchain image query failed ("+std::to_string(ir)+")";dswap(device,swap,nullptr);}
+             else {
+              uint32_t ni=0;VkResult ir=images(device,swap,&ni,nullptr);
+              result+=ir==VK_SUCCESS?"swapchain created; images "+std::to_string(ni)+"; extent "+std::to_string(extent.width)+"x"+std::to_string(extent.height):"swapchain image query failed ("+std::to_string(ir)+")";
+              if(ir==VK_SUCCESS&&ni&&ni<256){
+               std::vector<VkImage> imgs(ni);ir=images(device,swap,&ni,imgs.data());
+               auto getq=reinterpret_cast<PFN_vkGetDeviceQueue>(gdpa(device,"vkGetDeviceQueue"));
+               auto cf=reinterpret_cast<PFN_vkCreateFence>(gdpa(device,"vkCreateFence"));
+               auto df=reinterpret_cast<PFN_vkDestroyFence>(gdpa(device,"vkDestroyFence"));
+               auto wf=reinterpret_cast<PFN_vkWaitForFences>(gdpa(device,"vkWaitForFences"));
+               auto acquire=reinterpret_cast<PFN_vkAcquireNextImageKHR>(gdpa(device,"vkAcquireNextImageKHR"));
+               auto pool=reinterpret_cast<PFN_vkCreateCommandPool>(gdpa(device,"vkCreateCommandPool"));
+               auto dpool=reinterpret_cast<PFN_vkDestroyCommandPool>(gdpa(device,"vkDestroyCommandPool"));
+               auto alloc=reinterpret_cast<PFN_vkAllocateCommandBuffers>(gdpa(device,"vkAllocateCommandBuffers"));
+               auto begin=reinterpret_cast<PFN_vkBeginCommandBuffer>(gdpa(device,"vkBeginCommandBuffer"));
+               auto end=reinterpret_cast<PFN_vkEndCommandBuffer>(gdpa(device,"vkEndCommandBuffer"));
+               auto barrier=reinterpret_cast<PFN_vkCmdPipelineBarrier>(gdpa(device,"vkCmdPipelineBarrier"));
+               auto clear=reinterpret_cast<PFN_vkCmdClearColorImage>(gdpa(device,"vkCmdClearColorImage"));
+               auto submit=reinterpret_cast<PFN_vkQueueSubmit>(gdpa(device,"vkQueueSubmit"));
+               auto present=reinterpret_cast<PFN_vkQueuePresentKHR>(gdpa(device,"vkQueuePresentKHR"));
+               auto idle=reinterpret_cast<PFN_vkQueueWaitIdle>(gdpa(device,"vkQueueWaitIdle"));
+               if((ir!=VK_SUCCESS&&ir!=VK_INCOMPLETE)||!ni||!getq||!cf||!df||!wf||!acquire||!pool||!dpool||!alloc||!begin||!end||!barrier||!clear||!submit||!present||!idle)result+="; present entry points/images unavailable";
+               else {
+                VkQueue queue=VK_NULL_HANDLE;getq(device,j,0,&queue);
+                VkFence fence=VK_NULL_HANDLE;VkCommandPool cp=VK_NULL_HANDLE;
+                VkFenceCreateInfo fi{};fi.sType=VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+                VkCommandPoolCreateInfo pi{};pi.sType=VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;pi.queueFamilyIndex=j;
+                VkResult step=queue?cf(device,&fi,nullptr,&fence):VK_ERROR_INITIALIZATION_FAILED;
+                if(step==VK_SUCCESS)step=pool(device,&pi,nullptr,&cp);
+                VkCommandBuffer cmd=VK_NULL_HANDLE;
+                if(step==VK_SUCCESS){VkCommandBufferAllocateInfo ai{};ai.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;ai.commandPool=cp;ai.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY;ai.commandBufferCount=1;step=alloc(device,&ai,&cmd);}
+                uint32_t index=0;
+                if(step==VK_SUCCESS)step=acquire(device,swap,3000000000ULL,VK_NULL_HANDLE,fence,&index);
+                if(step==VK_SUBOPTIMAL_KHR)step=VK_SUCCESS;
+                if(step==VK_SUCCESS)step=wf(device,1,&fence,VK_TRUE,3000000000ULL);
+                if(step==VK_SUCCESS&&index<ni&&index<imgs.size()){
+                 VkCommandBufferBeginInfo bi{};bi.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;bi.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;step=begin(cmd,&bi);
+                 if(step==VK_SUCCESS){
+                  VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+                  VkImageMemoryBarrier b{};b.sType=VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;b.dstAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;b.oldLayout=VK_IMAGE_LAYOUT_UNDEFINED;b.newLayout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;b.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;b.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;b.image=imgs[index];b.subresourceRange=range;
+                  barrier(cmd,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,0,nullptr,0,nullptr,1,&b);
+                  VkClearColorValue color{{0.04f,0.08f,0.12f,1.f}};clear(cmd,imgs[index],VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,&color,1,&range);
+                  b.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;b.dstAccessMask=0;b.oldLayout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;b.newLayout=VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+                  barrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,0,0,nullptr,0,nullptr,1,&b);step=end(cmd);
+                 }
+                 if(step==VK_SUCCESS){VkSubmitInfo sub{};sub.sType=VK_STRUCTURE_TYPE_SUBMIT_INFO;sub.commandBufferCount=1;sub.pCommandBuffers=&cmd;step=submit(queue,1,&sub,VK_NULL_HANDLE);}
+                 if(step==VK_SUCCESS)step=idle(queue);
+                 if(step==VK_SUCCESS){VkPresentInfoKHR pp{};pp.sType=VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;pp.swapchainCount=1;pp.pSwapchains=&swap;pp.pImageIndices=&index;step=present(queue,&pp);if(step==VK_SUCCESS||step==VK_SUBOPTIMAL_KHR){VkResult wait=idle(queue);step=wait==VK_SUCCESS?step:wait;}}
+                }else if(step==VK_SUCCESS)step=VK_ERROR_INITIALIZATION_FAILED;
+                result+=(step==VK_SUCCESS||step==VK_SUBOPTIMAL_KHR)?"; diagnostic frame presented (not game output)":"; present diagnostic failed ("+std::to_string(step)+")";
+                if(cp)dpool(device,cp,nullptr);if(fence)df(device,fence,nullptr);
+               }
+              }
+              dswap(device,swap,nullptr);
+             }
             }
            }
            if(dd)dd(device,nullptr);
