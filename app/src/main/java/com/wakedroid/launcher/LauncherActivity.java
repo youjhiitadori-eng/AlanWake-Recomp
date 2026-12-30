@@ -37,6 +37,13 @@ public final class LauncherActivity extends Activity {
   findViewById(R.id.btn_folder).setOnClickListener(v->chooseFolder());
   findViewById(R.id.btn_play).setOnClickListener(v->launchGame());
   findViewById(R.id.btn_settings).setOnClickListener(v->startActivity(new Intent(this,SettingsActivity.class)));
+  findViewById(R.id.resolution_value).setOnClickListener(v->startActivity(new Intent(this,SettingsActivity.class)));
+  findViewById(R.id.fps_value).setOnClickListener(v->startActivity(new Intent(this,SettingsActivity.class)));
+  findViewById(R.id.renderer_value).setOnClickListener(v->startActivity(new Intent(this,SettingsActivity.class)));
+  findViewById(R.id.btn_video).setOnClickListener(v->new AlertDialog.Builder(this)
+   .setTitle("VIDEO BACKGROUND")
+   .setMessage("Background video selection will be enabled after the media playback layer is integrated.")
+   .setPositiveButton("OK",null).show());
   findViewById(R.id.btn_controls).setOnClickListener(v->startActivity(new Intent(this,ControlsEditorActivity.class)));
   findViewById(R.id.btn_logs).setOnClickListener(v->new AlertDialog.Builder(this).setTitle("RUNTIME LOG").setMessage(NativeBridge.diagnostic(this)).setPositiveButton("CLOSE",null).show());
  }
