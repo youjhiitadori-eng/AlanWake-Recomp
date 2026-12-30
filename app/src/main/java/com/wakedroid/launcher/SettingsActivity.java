@@ -6,7 +6,11 @@ import android.widget.*;
 public final class SettingsActivity extends Activity {
  @Override protected void onCreate(Bundle s){
   super.onCreate(s);setContentView(R.layout.activity_settings);
-  bind(R.id.renderer,"renderer",new String[]{"DXVK (belum tersedia)","Vulkan Native (belum tersedia)","OpenGL Native (belum tersedia)"});
+  RendererCapabilities caps=RendererCapabilities.inspect(this);
+  bind(R.id.renderer,"renderer",caps.labels());
+  TextView rendererInfo=new TextView(this); rendererInfo.setTextColor(0xffffd45b); rendererInfo.setPadding(16,8,16,8);
+  android.view.View renderer=findViewById(R.id.renderer); ((android.view.ViewGroup)renderer.getParent()).addView(rendererInfo,((android.view.ViewGroup)renderer.getParent()).indexOfChild(renderer)+1);
+  ((Spinner)renderer).setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> a){} public void onItemSelected(android.widget.AdapterView<?> a,android.view.View v,int n,long id){p().edit().putInt("renderer",n).apply();rendererInfo.setText(caps.describe(n));}});
   bind(R.id.resolution,"resolution",new String[]{"640x360 (tersimpan)","854x480 (tersimpan)","1280x720 (tersimpan)","1920x1080 (tersimpan)"});
   bind(R.id.fps,"fps",new String[]{"30 FPS (tersimpan)","60 FPS (tersimpan)","90 FPS (tersimpan)","120 FPS (tersimpan)","Unlimited (tersimpan)"});
   bind(R.id.msaa,"msaa",new String[]{"Off (tersimpan)","2x (tersimpan)","4x (tersimpan)"});
