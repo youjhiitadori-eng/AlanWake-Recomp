@@ -24,6 +24,7 @@ public final class RuntimeInstaller {
     private static final String FEX_SHA256 =
             "6d33d7e10379b8a7b7d19b96e760a4a566a936b69036ca274563457bb172ac38";
     private static final long MIN_FREE_BYTES = 1536L * 1024 * 1024;
+    private static final long MAX_ARCHIVE_BYTES = 2L * 1024 * 1024 * 1024;
 
     public interface ProgressListener {
         void onProgress(String stage, int percent);
@@ -134,6 +135,9 @@ public final class RuntimeInstaller {
             }
             if (status < 200 || status >= 300) throw new IOException("Download HTTP " + status);
             long total = connection.getContentLengthLong();
+            if (total == 0 || total > MAX_ARCHIVE_BYTES) {
+                throw new IOException("Ukuran arsip runtime tidak valid atau melebihi batas 2 GiB.");
+            }
             MessageDigest digest;
             try { digest = MessageDigest.getInstance("SHA-256"); }
             catch (Exception e) { throw new IOException("SHA-256 unavailable", e); }
@@ -143,6 +147,9 @@ public final class RuntimeInstaller {
                 long received = 0;
                 int n;
                 while ((n = in.read(buffer)) != -1) {
+                    if (n > MAX_ARCHIVE_BYTES - received) {
+                        throw new IOException("Arsip runtime melebihi batas download 2 GiB.");
+                    }
                     out.write(buffer, 0, n);
                     digest.update(buffer, 0, n);
                     received += n;
@@ -152,6 +159,10 @@ public final class RuntimeInstaller {
                     }
                 }
                 out.getFD().sync();
+            }
+            if (received == 0 || (total > 0 && received != total)) {
+                output.delete();
+                throw new IOException("Download runtime tidak lengkap: ukuran diterima tidak cocok.");
             }
             StringBuilder actual = new StringBuilder();
             for (byte b : digest.digest()) actual.append(String.format(Locale.ROOT, "%02x", b & 255));
