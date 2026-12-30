@@ -67,10 +67,11 @@ public final class RuntimeInstaller {
         if (stage.exists()) WcpExtractor.deleteTree(stage);
         if (!stage.mkdirs()) throw new IOException("Tidak bisa membuat folder staging runtime.");
 
-        File downloads = new File(stage, "downloads");
-        if (!downloads.mkdirs()) throw new IOException("Tidak bisa membuat folder download runtime.");
-
         try {
+            File downloads = new File(stage, "downloads");
+            if (!downloads.mkdirs())
+                throw new IOException("Tidak bisa membuat folder download runtime.");
+
             File protonArchive = new File(downloads, "proton-arm64ec.wcp");
             File fexArchive = new File(downloads, "fexcore.wcp");
 
