@@ -7,6 +7,8 @@ public final class NativeBridge {
  public static native String vulkanSurfaceProbe(android.view.Surface surface);
  public static native boolean startFrameSurface(android.view.Surface surface);
  public static native boolean submitFrameBytes(byte[] bytes);
+ public static native boolean startFrameTransport(String abstractSocketName);
+ public static native void stopFrameTransport();
  public static native void stopFrameSurface();
  public static native boolean probeSurface(android.view.Surface surface);
  public static native int launch(String gamePath,String runtimePath);
