@@ -141,10 +141,10 @@ public final class RuntimeInstaller {
             MessageDigest digest;
             try { digest = MessageDigest.getInstance("SHA-256"); }
             catch (Exception e) { throw new IOException("SHA-256 unavailable", e); }
+            long received = 0;
             try (InputStream in = connection.getInputStream();
                  FileOutputStream out = new FileOutputStream(output)) {
                 byte[] buffer = new byte[128 * 1024];
-                long received = 0;
                 int n;
                 while ((n = in.read(buffer)) != -1) {
                     if (n > MAX_ARCHIVE_BYTES - received) {
