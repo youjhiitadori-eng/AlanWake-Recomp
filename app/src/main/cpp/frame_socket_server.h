@@ -6,6 +6,7 @@
 #include <cstring>
 #include <string>
 #include <thread>
+#include <mutex>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
@@ -17,6 +18,7 @@ class FrameSocketServer {
     FrameIngress& ingress_;
     std::atomic<int> listenFd_{-1};
     std::atomic<int> clientFd_{-1};
+    std::mutex clientMutex_;
     std::atomic<bool> stopping_{false};
     std::thread worker_;
 
@@ -30,16 +32,19 @@ class FrameSocketServer {
                 if (errno == EINTR) continue;
                 continue;
             }
-            clientFd_.store(client);
+            { std::lock_guard<std::mutex> lock(clientMutex_); clientFd_.store(client); }
             if (stopping_.load()) {
                 ::shutdown(client, SHUT_RDWR);
             } else {
                 (void)readFrameStream(client, ingress_);
             }
-            int expected = client;
-            if (clientFd_.compare_exchange_strong(expected, -1)) {
-                ::shutdown(client, SHUT_RDWR);
-                ::close(client);
+            {
+                std::lock_guard<std::mutex> lock(clientMutex_);
+                if (clientFd_.load() == client) {
+                    clientFd_.store(-1);
+                    ::shutdown(client, SHUT_RDWR);
+                    ::close(client);
+                }
             }
         }
     }
@@ -52,7 +57,7 @@ public:
 
     // name is exposed to the runtime as an abstract socket name (no filesystem path).
     bool start(const std::string& name) {
-        if (worker_.joinable() || name.empty() || name.size() >= sizeof(sockaddr_un::sun_path))
+        if (worker_.joinable() || name.empty() || name.size() >= sizeof(((sockaddr_un*)nullptr)->sun_path))
             return false;
         for (unsigned char ch : name) {
             if (ch == 0 || ch == '/' || ch == '\\') return false;
@@ -85,16 +90,18 @@ public:
     void stop() {
         if (!worker_.joinable()) return;
         stopping_.store(true);
-        const int client = clientFd_.load();
-        if (client >= 0) ::shutdown(client, SHUT_RDWR);
+        {
+            std::lock_guard<std::mutex> lock(clientMutex_);
+            const int client = clientFd_.load();
+            if (client >= 0) ::shutdown(client, SHUT_RDWR);
+        }
         const int listener = listenFd_.exchange(-1);
         if (listener >= 0) {
             ::shutdown(listener, SHUT_RDWR);
             ::close(listener);
         }
         worker_.join();
-        const int remaining = clientFd_.exchange(-1);
-        if (remaining >= 0) ::close(remaining);
+
     }
 };
 }
