@@ -172,6 +172,16 @@ public final class RuntimeInstaller {
             if (total == 0 || total > MAX_ARCHIVE_BYTES) {
                 throw new IOException("Ukuran arsip runtime tidak valid atau melebihi batas 2 GiB.");
             }
+            // Check the destination volume after receiving the server's declared
+            // size, before creating a potentially very large partial archive.
+            // Keep a small reserve for filesystem metadata and app diagnostics.
+            StatFs downloadSpace = new StatFs(output.getParentFile().getAbsolutePath());
+            long available = downloadSpace.getAvailableBytes();
+            long required = total > 0 ? total + 128L * 1024 * 1024 : MIN_FREE_BYTES;
+            if (available < required) {
+                throw new IOException("Ruang kosong tidak cukup untuk mengunduh arsip runtime ini. "
+                        + "Dibutuhkan sekitar " + (required / (1024 * 1024)) + " MB ruang kosong.");
+            }
             MessageDigest digest;
             try { digest = MessageDigest.getInstance("SHA-256"); }
             catch (Exception e) { throw new IOException("SHA-256 unavailable", e); }
