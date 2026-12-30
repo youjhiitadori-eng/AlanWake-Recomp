@@ -43,9 +43,14 @@ public final class GameActivity extends Activity {
                 }
                 String socketName="wakedroid-frame-" + android.os.Process.myUid();
                 boolean transportOk=NativeBridge.startFrameTransport(socketName);
-                surfaceState=transportOk
-                        ? "renderer aktif; socket frame menunggu producer: " + socketName
-                        : "renderer aktif, tetapi socket frame gagal dibuka";
+                if (transportOk) {
+                    boolean frameAccepted = FrameIngressSelfTest.submitDiagnosticFrame();
+                    surfaceState = frameAccepted
+                            ? "renderer aktif; frame diagnostik diterima; socket menunggu producer: " + socketName
+                            : "renderer aktif; tes frame diagnostik gagal; socket: " + socketName;
+                } else {
+                    surfaceState = "renderer aktif, tetapi socket frame gagal dibuka";
+                }
             }
             @Override public void surfaceDestroyed(SurfaceHolder holder) {
                 NativeBridge.stopFrameTransport();
