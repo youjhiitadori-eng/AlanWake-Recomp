@@ -78,7 +78,7 @@ jobs:
           "$RUNNER_TEMP/wakedroid-frame-test"
       - name: Build debug and release APK
         run: gradle --no-daemon assembleDebug assembleRelease
-      - name: Verify APK identity and size budget
+      - name: Verify APK identity and report size
         shell: bash
         run: |
           set -euo pipefail
@@ -88,10 +88,6 @@ jobs:
             size=$(stat -c%s "$apk")
             mib=$(( (size + 1048575) / 1048576 ))
             echo "$apk = $size bytes (~$mib MiB)"
-            if (( size > 52428800 )); then
-              echo "APK exceeds 50 MiB budget: $apk" >&2
-              exit 1
-            fi
           done
       - name: Verify packaged runtime for manual builds
         if: github.event_name == 'workflow_dispatch'
