@@ -40,6 +40,13 @@ int main() {
     check(-4);
     {std::ofstream f(root/"runtime/proton/profile.json"); f<<"{}";}
     {std::ofstream f(root/"runtime/proton/bin/wineserver"); f<<"placeholder";}
+    {std::ofstream f(root/"runtime/proton/bin/wine"); f<<"placeholder";}
+    {std::ofstream f(root/"runtime/proton/bin/wineboot"); f<<"placeholder";}
+    for (const auto& name : {"wine", "wineboot", "wineserver"}) {
+        fs::permissions(root/"runtime/proton/bin"/name,
+                fs::perms::owner_read | fs::perms::owner_write | fs::perms::owner_exec,
+                fs::perm_options::replace);
+    }
     {std::ofstream f(root/"runtime/proton/lib/wine/aarch64-unix/wine"); f<<"placeholder";}
     {std::ofstream f(root/"runtime/proton/lib/wine/aarch64-unix/ntdll.so"); f<<"placeholder";}
     {std::ofstream f(root/"runtime/prefix/.wine/drive_c/windows/system32/libarm64ecfex.dll"); f<<"placeholder";}
