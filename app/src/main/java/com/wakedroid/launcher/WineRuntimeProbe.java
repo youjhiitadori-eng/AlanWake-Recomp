@@ -14,14 +14,16 @@ public final class WineRuntimeProbe {
 
     public static Result runWineboot(Context context, File runtime) {
         BionicProcessLauncher.ProcessSession session = null;
+        File hostLibs = null;
+        File wineLibs = null;
+        Map<String, String> env = new HashMap<>();
+        boolean winebootStarted = false;
         try {
             File proton = new File(runtime, "proton");
             File prefix = new File(runtime, "prefix/.wine");
             File wineboot = new File(proton, "bin/wineboot");
-            File hostLibs = new File(proton, "lib/wine/aarch64-unix");
-            File wineLibs = new File(proton, "lib/wine");
-
-            Map<String, String> env = new HashMap<>();
+            hostLibs = new File(proton, "lib/wine/aarch64-unix");
+            wineLibs = new File(proton, "lib/wine");
             env.put("WINEPREFIX", prefix.getAbsolutePath());
             env.put("WINELOADER", new File(proton, "bin/wine").getAbsolutePath());
             env.put("WINESERVER", new File(proton, "bin/wineserver").getAbsolutePath());
@@ -44,6 +46,7 @@ public final class WineRuntimeProbe {
                     Arrays.asList(hostLibs, wineLibs, new File("/system/lib64")),
                     Arrays.asList("-u"),
                     env);
+            winebootStarted = true;
 
             if (!session.waitFor(180, TimeUnit.SECONDS)) {
                 session.stop();
@@ -53,7 +56,6 @@ public final class WineRuntimeProbe {
             }
             int exit = session.waitFor();
             String log = session.getLog();
-            stopWineServer(context, runtime, hostLibs, wineLibs, env);
             if (exit != 0) return new Result(false, exit, "Wineboot exited with code " + exit + ".\n" + log);
             return new Result(true, exit, "Wineboot completed successfully.\n" + log);
         } catch (Exception e) {
