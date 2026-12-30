@@ -50,10 +50,10 @@ final class RendererCapabilities {
   if(mode==OPENGL&&!gles3)return new Check(mode,false,"OpenGL ES 3.x tidak terdeteksi");
   if(mode==DXVK){
    File dir=new File(runtime,"dxvk/x64");
-   for(String name:new String[]{"d3d11.dll","dxgi.dll"}){
+   for(String name:new String[]{"d3d10core.dll","dxgi.dll"}){
     if(!isPe(new File(dir,name)))return new Check(mode,false,"DXVK x64 DLL belum valid: "+name);
    }
-   return new Check(mode,false,"DLL ditemukan; Vulkan loader dan presentasi belum tervalidasi");
+   return new Check(mode,false,"DLL D3D10/DXGI ditemukan; Vulkan loader dan presentasi belum tervalidasi");
   }
   return new Check(mode,false,mode==VULKAN?"Wine Vulkan loader/presentasi belum terintegrasi":"Wine OpenGL ke EGL/GLES belum terintegrasi");
  }
