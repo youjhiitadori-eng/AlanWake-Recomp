@@ -27,11 +27,22 @@ public final class GameActivity extends Activity {
                 surfaceState="menunggu ukuran surface";
             }
             @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height) {
+                NativeBridge.stopFrameTransport();
                 NativeBridge.stopFrameSurface();
-                boolean ok=width>0 && height>0 && NativeBridge.startFrameSurface(holder.getSurface());
-                surfaceState=ok ? "renderer thread aktif (menunggu frame)" : "renderer gagal dimulai";
+                boolean surfaceOk=width>0 && height>0
+                        && NativeBridge.startFrameSurface(holder.getSurface());
+                if (!surfaceOk) {
+                    surfaceState="renderer gagal dimulai";
+                    return;
+                }
+                String socketName="wakedroid-frame-" + android.os.Process.myUid();
+                boolean transportOk=NativeBridge.startFrameTransport(socketName);
+                surfaceState=transportOk
+                        ? "renderer aktif; socket frame menunggu producer: " + socketName
+                        : "renderer aktif, tetapi socket frame gagal dibuka";
             }
             @Override public void surfaceDestroyed(SurfaceHolder holder) {
+                NativeBridge.stopFrameTransport();
                 NativeBridge.stopFrameSurface();
                 surfaceState="surface dilepas";
             }
