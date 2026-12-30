@@ -84,7 +84,10 @@ public final class LauncherActivity extends Activity {
    findViewById(R.id.gameplay_video).setVisibility(android.view.View.VISIBLE);
    hasBackground=true;
   }
-  if(!hasBackground)hasBackground=loadAssetImage("alanwake/background_gameplay.jpg",background);
+  if(!hasBackground && !savedBackground.isEmpty() && "image".equals(savedType)){
+   getPreferences(MODE_PRIVATE).edit().remove("background_uri").putString("background_type","image").apply();
+  }
+  if(!hasBackground && !"video".equals(savedType))hasBackground=loadAssetImage("alanwake/background_gameplay.jpg",background);
   if(hint!=null)hint.setVisibility(hasBackground?android.view.View.GONE:android.view.View.VISIBLE);
   if(!loadAssetImage("alanwake/logo_alanwake.png",logo)){
    logo.setImageResource(R.drawable.aw_logo_placeholder);
@@ -176,14 +179,16 @@ public final class LauncherActivity extends Activity {
     player.start();
    });
    backgroundPlayer.setOnErrorListener((player,what,extra)->{
-    Toast.makeText(this,"Video background gagal diputar",Toast.LENGTH_LONG).show();
     stopBackgroundVideo();
+    resetBackground();
+    Toast.makeText(this,"Video tidak didukung atau izin file sudah dicabut. Background bawaan dipulihkan.",Toast.LENGTH_LONG).show();
     return true;
    });
    backgroundPlayer.prepareAsync();
   }catch(Exception e){
    stopBackgroundVideo();
-   Toast.makeText(this,"Tidak bisa membuka video: "+e.getMessage(),Toast.LENGTH_LONG).show();
+   resetBackground();
+   Toast.makeText(this,"Tidak bisa membuka video. Background bawaan dipulihkan.",Toast.LENGTH_LONG).show();
   }
  }
 
