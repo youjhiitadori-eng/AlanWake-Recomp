@@ -1,0 +1,53 @@
+#pragma once
+#include "frame_mailbox.h"
+#include "display_backend.h"
+#include <thread>
+
+namespace wake {
+// Lifecycle methods are called by one owner thread. Window is borrowed at start.
+// A session is single-use; create another instance after surface recreation.
+class FrameRenderer {
+    FrameMailbox mailbox_;
+    std::thread worker_;
+    bool started_ = false;
+public:
+    FrameRenderer() = default;
+    FrameRenderer(const FrameRenderer&) = delete;
+    FrameRenderer& operator=(const FrameRenderer&) = delete;
+    ~FrameRenderer() { stop(); }
+
+    bool start(ANativeWindow* window, int width, int height) {
+        if (started_ || !window || width < 1 || height < 1) return false;
+        ANativeWindow_acquire(window);
+        try {
+            worker_ = std::thread([this, window, width, height] {
+                DisplayBackend backend;
+                // attach consumes the acquired reference even on failure.
+                if (!backend.attach(window, width, height)) {
+                    mailbox_.close();
+                    return;
+                }
+                FramePacket frame{};
+                while (mailbox_.take(frame)) {
+                    if (!backend.presentFrame(frame)) {
+                        mailbox_.close();
+                        break;
+                    }
+                }
+                // EGL cache and native window are released on this same thread.
+                backend.detach();
+            });
+        } catch (...) {
+            ANativeWindow_release(window);
+            return false;
+        }
+        started_ = true;
+        return true;
+    }
+    bool submit(FramePacket frame) { return mailbox_.publish(std::move(frame)); }
+    void stop() {
+        mailbox_.close();
+        if (worker_.joinable()) worker_.join();
+    }
+};
+}
